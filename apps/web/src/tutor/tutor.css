@@ -867,3 +867,84 @@
 #access .tutor-code {
   margin-right: 4px;
 }
+
+/* «Код домашки» (homework.ts): переключатель режима, код крупно, введён ли */
+#hw {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#hw .note,
+#hw p.msg {
+  margin: 0;
+}
+.hw-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  position: relative;
+}
+.hw-switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.hw-switch .knob {
+  flex: none;
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+.hw-switch .knob::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  background: var(--ink-soft);
+  transition: transform 0.12s;
+}
+.hw-switch input:checked + .knob {
+  background: var(--ok);
+}
+.hw-switch input:checked + .knob::after {
+  background: var(--card);
+  transform: translateX(20px);
+}
+.hw-switch input:focus-visible + .knob {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+.hw-switch > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hw-switch small {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.hw-coderow {
+  align-items: center;
+  gap: 6px 16px;
+}
+.tutor-code.hw-code {
+  font-size: 34px;
+  letter-spacing: 8px;
+}
+.hw-state {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.hw-state .okm {
+  color: var(--ok);
+}
+.hw-state .bad {
+  color: var(--pen);
+}

@@ -24,6 +24,8 @@ import { badgesHTML } from "./awards.js";
 import { paintTrophies } from "./trophies.js";
 import { paintIcons } from "../icons.js";
 import { maybeNote, renderTaskCards } from "./task.js";
+import { renderHomework } from "./homework.js";
+import { hwLocked } from "../../progress/homework.ts";
 
 export function heroCard(prefix) {
   const { l, frac, need } = xpProgress(P.xp);
@@ -98,7 +100,8 @@ export function renderHome() {
   paintTrophies($("home-badges"));
   $("trophy-sub").textContent = `${TROPHIES.filter((t) => (P.troph || {})[t.id]).length} из ${TROPHIES.length}`;
   $("today-home").innerHTML = todayHTML();
-  const lim = !!limitReason();
+  // лимит дня или код домашки: бои закрыты, кнопки боёв бледнее
+  const lim = !!limitReason() || hwLocked();
   ["btn-campaign", "btn-tower", "btn-train-err", "btn-train-new"].forEach((id) => $(id).classList.toggle("dim", lim));
   $("train-err-sub").textContent = errWords().length ? `слов с ошибками: ${errWords().length}` : "ошибок пока нет";
   $("train-new-sub").textContent = newWords().length
@@ -145,6 +148,7 @@ export function renderHome() {
   $("play-seg").hidden = !!settings.answer;
   $("play-note").hidden = !settings.answer;
   $("play-note").innerHTML = PLAY_NOTE[settings.answer] || "";
+  renderHomework(); // код домашки не введён — вместо «В бой!» запертые ворота
   syncDiff();
 }
 

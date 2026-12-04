@@ -16,6 +16,7 @@ import { gear } from "../progress/gear.js";
 import { quest, touchDay } from "../progress/daily.js";
 import { blockedToday, ensureDay, limitReason } from "../progress/limits.js";
 import { addCoins, addXP, grantChest } from "../progress/rewards.js";
+import { hwLocked } from "../progress/homework.ts";
 import { checkAch } from "../progress/achievements.js";
 import { sfx, tone } from "../audio/sfx.js";
 import { duckMusic, nextBattleTrack, stopMusic } from "../audio/music.js";
@@ -28,6 +29,7 @@ import { toast } from "../ui/toast.js";
 import { show } from "../ui/screens.js";
 import { confetti } from "../ui/confetti.js";
 import { heroCard, home } from "../ui/screens/home.js";
+import { pokeGate } from "../ui/screens/homework.js";
 import { monsters } from "../progress/taskrules.ts";
 import { taskDown } from "./task.js";
 import * as journal from "../progress/history.ts";
@@ -72,7 +74,20 @@ export function newRun(kind) {
   drawFighters();
   show("s-game");
 }
+/**
+ * Бои закрыты кодом домашки: на главную, к карточке с вводом кода. Идущий бой не прерывается —
+ * проверка стоит на старте каждого следующего (и на «Дальше» к следующему боссу).
+ */
+export function homeworkStop() {
+  if (!hwLocked()) return false;
+  home();
+  toast(`${P.name ? P.name + ", с" : "С"}начала домашка! В конце неё есть код: введи его, и бои откроются.`, "quest");
+  $("home-hw")?.scrollIntoView({ block: "center" });
+  pokeGate();
+  return true;
+}
 export function startTraining(kind) {
+  if (homeworkStop()) return;
   const pool = kind === "err" ? errWords() : newWords().slice(0, 20);
   if (!pool.length) {
     toast(kind === "err" ? "Слов с ошибками нет. Отлично!" : "Новых слов не осталось: все уже встречались!", "quest");
@@ -122,11 +137,13 @@ export function startCustom(b) {
   startBoss(b);
 }
 export function startCampaign(idx) {
+  if (homeworkStop()) return;
   newRun("campaign");
   G.bossIdx = idx;
   startBoss(BOSSES[idx]);
 }
 export function startTower() {
+  if (homeworkStop()) return;
   newRun("tower");
   G.floor = 1;
   startBoss(towerBoss(1));
@@ -441,6 +458,7 @@ export function bossDown() {
         renderHUD();
       };
     $("btn-next").onclick = () => {
+      if (homeworkStop()) return;
       if (G.kind === "tower") {
         G.floor++;
         startBoss(towerBoss(G.floor));

@@ -4353,3 +4353,215 @@ body.on-title .sheet::before {
 #tr-medals h2 {
   margin: 0;
 }
+
+/* ---------- «Код домашки»: запертые ворота вместо «В бой!» (ui/screens/homework.js) ---------- */
+.hwcard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 14px 38px;
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--pen);
+  /* листок из тетради: поля и линейка, как у записки Ралины */
+  background-color: #fffef6;
+  background-image:
+    linear-gradient(90deg, transparent 24px, var(--margin) 24px, var(--margin) 26px, transparent 26px),
+    repeating-linear-gradient(transparent 0 27px, var(--grid) 27px 28px);
+  overflow: hidden; /* убегающий сторож не растягивает страницу */
+}
+.hwcard h2 {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1.05;
+  color: var(--pen);
+}
+.hw-scene {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 6px;
+}
+.hw-bubble {
+  position: relative;
+  margin: 8px 10px 0 0;
+  padding: 6px 10px;
+  background: #fff;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 21px;
+  line-height: 1.05;
+  color: var(--ink);
+}
+/* хвостик пузыря смотрит на сторожа */
+.hw-bubble::after {
+  content: "";
+  position: absolute;
+  right: -12px;
+  top: 14px;
+  border: 5px solid transparent;
+  border-left: 7px solid var(--ink);
+}
+.hw-gate {
+  position: relative;
+  width: 115px;
+  padding-top: 58px; /* место для сторожа на стене */
+}
+.hw-gate canvas {
+  image-rendering: pixelated;
+}
+#hw-gate {
+  width: 115px;
+  height: auto;
+}
+.hw-lock {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  width: 32px;
+  height: auto;
+  transform: translateX(-50%);
+}
+.hw-boss {
+  position: absolute;
+  right: 2px;
+  bottom: 78px;
+  width: 46px;
+  height: auto;
+  cursor: pointer;
+  transform-origin: 50% 100%;
+}
+.hw-boss.laugh {
+  animation: hwlaugh 0.5s;
+}
+.hw-boss.flee {
+  animation: hwflee 1.2s ease-in forwards;
+}
+.hw-lock.drop {
+  animation: hwdrop 0.9s ease-in forwards;
+}
+@keyframes hwlaugh {
+  0%,
+  50%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-6px) rotate(-8deg);
+  }
+  75% {
+    transform: translateY(-4px) rotate(8deg);
+  }
+}
+@keyframes hwflee {
+  0% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-16px) rotate(-12deg);
+  }
+  100% {
+    transform: translate(160px, -50px) rotate(540deg) scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes hwdrop {
+  0% {
+    transform: translateX(-50%);
+  }
+  30% {
+    transform: translate(-50%, -6px) rotate(-14deg);
+  }
+  100% {
+    transform: translate(-50%, 70px) rotate(30deg);
+    opacity: 0;
+  }
+}
+.hw-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.hw-digits {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.hw-digits i {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 54px;
+  font-style: normal;
+  font-family: var(--font-pixel);
+  font-size: 22px;
+  color: var(--ink);
+  background: #fff;
+  border: 3px solid var(--ink);
+}
+.hw-digits i.on {
+  background: var(--gold-l);
+}
+.hw-digits i.cur {
+  border-color: var(--pen);
+  box-shadow: 0 4px 0 var(--pen);
+}
+.hw-digits.shake {
+  animation: shake 0.35s;
+}
+.hw-msg {
+  min-height: 1.35em;
+  margin: 0;
+  text-align: center;
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.hw-msg.err {
+  color: var(--pen);
+}
+.hw-msg.ok {
+  color: var(--ok);
+}
+.hw-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  max-width: 300px;
+  align-self: center;
+}
+.hw-pad .btn {
+  min-height: 48px;
+  padding: 8px 0;
+  text-align: center;
+  font-family: var(--font-pixel);
+  font-size: 20px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.hw-pad .hw-back,
+.hw-pad .hw-ok {
+  font-family: var(--font-body);
+  font-size: 18px;
+}
+.hwcard.busy .hw-pad {
+  opacity: 0.6;
+}
+.hw-foot {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hw-boss.laugh,
+  .hw-boss.flee,
+  .hw-lock.drop,
+  .hw-digits.shake {
+    animation: none;
+  }
+}

@@ -5,6 +5,7 @@ import type { AnswerMode, Student, TutorSettings } from "@repetitor/shared";
 import { esc } from "../lib/dom.js";
 import { parseEntry, splitEntries, type WordEntry } from "../topics/words/parse.ts";
 import { api, copyText, msg, plural, q, setLeaveGuard } from "./common.ts";
+import { homeworkStatus, mountHomework } from "./homework.ts";
 
 const MODES: [string, string][] = [
   ["", "Как выберет ученик"],
@@ -140,7 +141,7 @@ const customText = (raw: string | undefined) => {
   return n ? `${n} ${plural(n, ["слово", "слова", "слов"])}` : "нет";
 };
 
-/** section — какой раздел раскрыть сразу («access» — вход по коду). */
+/** section — какой раздел раскрыть сразу («access» — вход по коду, «homework» — код домашки). */
 export function renderSettingsTab(root: HTMLElement, s: Student, section: string, reload: () => void) {
   const set = s.settings || {};
   window.onbeforeunload = null;
@@ -193,6 +194,10 @@ export function renderSettingsTab(root: HTMLElement, s: Student, section: string
         <span class="msg" id="set-msg"></span>
       </div>
     </form>
+    <details class="panel sect" data-sect="homework"${section === "homework" ? " open" : ""}>
+      <summary><b>Код домашки</b><span class="sv" id="sv-homework">${esc(homeworkStatus(s.homework))}</span></summary>
+      <div class="sect-in" id="hw"></div>
+    </details>
     <details class="panel sect" data-sect="access"${section === "access" ? " open" : ""}>
       <summary><b>Вход и имя</b><span class="sv">код, имя</span></summary>
       <div class="sect-in">
@@ -289,6 +294,7 @@ export function renderSettingsTab(root: HTMLElement, s: Student, section: string
     }
   };
 
+  mountHomework(q("#hw"), s, () => (q("#sv-homework").textContent = homeworkStatus(s.homework)));
   bindAccess(s);
   q<HTMLFormElement>("#rename").onsubmit = async (ev) => {
     ev.preventDefault();

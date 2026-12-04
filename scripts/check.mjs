@@ -984,6 +984,8 @@ async function openPage(label, url, storage = {}, viewport = { width: 390, heigh
     // в offline — оборванные запросы к API
     const expected =
       (label.startsWith("online") && /Failed to load resource: .* (404|409)/.test(m.text())) ||
+      // код домашки: неверный код (403) и оборванный запрос без сети
+      (label.startsWith("homework") && /Failed to load resource: .* (403|429)|net::ERR_FAILED/.test(m.text())) ||
       (label === "offline" && /Failed to load resource: net::ERR_FAILED/.test(m.text()));
     // шрифты Google — внешняя сеть: их сбой не ошибка игры (адрес у такой ошибки только в location)
     const fonts = /fonts\.g/.test(m.text() + " " + (m.location()?.url || ""));
@@ -1062,7 +1064,8 @@ for (const sc of SCENARIOS.filter((sc) => wanted(sc.name))) {
 }
 
 // ---------- online: репетитор заводит ученика, ученик входит по коду, прогресс и настройки ходят через API ----------
-const ran = SCENARIOS.filter((sc) => wanted(sc.name)).length + (wanted("online") ? 1 : 0);
+const ran =
+  SCENARIOS.filter((sc) => wanted(sc.name)).length + (wanted("online") ? 1 : 0) + (wanted("homework") ? 1 : 0);
 if (wanted("online")) {
   const online = await site(),
     store = online.store;
@@ -1525,6 +1528,166 @@ if (wanted("online")) {
   await tutor.ctx.close();
   await kid.ctx.close();
   online.server.close();
+}
+
+// ---------- homework: «Код домашки» — репетитор включает режим, у ученика заперты ворота к боям ----------
+if (wanted("homework")) {
+  const hw = await site(),
+    store = hw.store;
+  const expect = (cond, what) => cond || errors.push(`[homework] ${what}`);
+  const kidStorage = await addKid(store, { name: "Маша", code: "HWK234", profile: { ...VETERAN, name: "Маша" } });
+  const tutor = await openPage("homework-tutor", hw.base + "tutor.html", {}, { width: 1024, height: 900 });
+  let kid = null,
+    small = null;
+  // код случайный: на скриншотах кабинета — постоянный
+  const fixHw = (t) =>
+    t.evaluate(() => {
+      const c = document.querySelector("#hw-code");
+      if (c) c.textContent = "4821";
+      const sv = document.querySelector("#sv-homework");
+      if (sv) sv.textContent = sv.textContent.replace(/\d{4}/, "4821");
+    });
+  const hwAnswer = (pg) => pg.waitForResponse((r) => r.url().endsWith("/api/me/homework"));
+  const onHome = (pg) => pg.evaluate(() => !document.querySelector("#s-home").hidden);
+  const inGame = (pg) => pg.evaluate(() => !document.querySelector("#s-game").hidden);
+  const pull = async (pg) => {
+    const me = pg.waitForResponse((r) => r.url().endsWith("/api/me") && r.request().method() === "GET");
+    await pg.evaluate(() => window.dispatchEvent(new Event("online")));
+    await me;
+    await tick(pg, 100);
+  };
+  try {
+    const t = tutor.p;
+    await t.fill("#pass", "secret");
+    await t.click("#login button[type=submit]");
+    await t.waitForSelector(".scard"); // список дорисовался и не перерисует страницу ученика
+    await t.goto(hw.base + "tutor.html#/s/kid-HWK234/homework");
+    await t.waitForSelector("#hw-on");
+    await tutor.shot("01-settings-off");
+    await t.click(".hw-switch");
+    await t.waitForSelector("#hw-code");
+    const code = (await t.textContent("#hw-code")).trim();
+    expect(/^\d{4}$/.test(code), `код домашки не из 4 цифр: ${code}`);
+    expect((await t.textContent("#sv-homework")).includes("ждёт ввода"), "в заголовке раздела нет «ждёт ввода»");
+    await fixHw(t);
+    await tutor.shot("02-settings-on");
+
+    // ученик (уже входил по коду) открывает игру: ворота заперты, вместо «В бой!» — ввод кода
+    kid = await openPage("homework-kid", hw.base + "index.html", kidStorage);
+    const k = kid.p;
+    await enter(k);
+    await k.waitForSelector("#home-hw:not([hidden])");
+    await tick(k, 400);
+    expect(await k.locator("#btn-campaign").isHidden(), "«В бой!» видно, хотя код домашки не введён");
+    // на устройство приходит только «закрыто» и дата кода, сам код — нет
+    const known = await k.evaluate(() => JSON.parse(localStorage.getItem("sb_homework")));
+    expect(
+      known?.locked === true && Object.keys(known).sort().join() === "locked,since",
+      `на устройстве ученика лишнее о коде домашки: ${JSON.stringify(known)}`,
+    );
+    await kid.shot("01-locked");
+    await kid.shot("01b-locked-full", [], { fullPage: true });
+    // башня, босс на карте и тренировка не открываются, ученик остаётся на главной
+    for (const sel of ["#btn-tower", "#map .bcard:not(.locked) >> nth=0", "#btn-train-new"]) {
+      await k.click(sel);
+      await tick(k, 300);
+      expect((await onHome(k)) && !(await inGame(k)), `бой открылся без кода домашки (${sel})`);
+    }
+    await kid.shot("02-closed-toast");
+    // магазин открыт и без кода
+    await k.click("#btn-shop");
+    await tick(k);
+    expect(await k.evaluate(() => !document.querySelector("#s-shop").hidden), "магазин закрыт кодом домашки");
+    await k.click("#btn-shop-back");
+    await tick(k);
+
+    // неверный код кнопками: сторож смеётся, ввод стирается
+    const wrong = code === "1111" ? "2222" : "1111";
+    let answer = hwAnswer(k);
+    for (const d of wrong) await k.click(`#hw-pad [data-d="${d}"]`);
+    expect((await answer).status() === 403, "неверный код не отклонён");
+    await tick(k, 100);
+    expect((await k.textContent("#hw-msg")).includes("Не тот код"), "нет сообщения «Не тот код»");
+    await kid.shot("03-wrong");
+
+    // без сети: проверить нельзя
+    await kid.ctx.route("**/api/me/homework", (r) => r.abort("failed"));
+    await k.keyboard.type(code);
+    await tick(k, 100);
+    await k.waitForFunction(() => document.querySelector("#hw-msg").textContent.includes("интернет"));
+    await kid.shot("04-offline");
+    await kid.ctx.unroute("**/api/me/homework");
+
+    // сеть вернулась: введённые цифры остались, Enter — проверить ещё раз. Код верный: сторож убегает,
+    // замок падает, ворота открыты
+    answer = hwAnswer(k);
+    await k.keyboard.press("Enter");
+    expect((await answer).status() === 200, "верный код не принят");
+    await tick(k, 600);
+    await kid.shot("05-right", ["#hw-digits"]); // код случайный
+    await tick(k, 1600);
+    expect(await k.locator("#btn-campaign").isVisible(), "после верного кода нет «В бой!»");
+    expect(await k.locator("#home-hw").isHidden(), "после верного кода ворота не пропали");
+    await kid.shot("06-open");
+    await k.click("#btn-campaign");
+    await tick(k);
+    await k.click("#btn-fight");
+    await tick(k, 800);
+    expect(await inGame(k), "после верного кода бой не начался");
+
+    // в кабинете — «введён»
+    await t.reload();
+    await t.waitForSelector("#hw-code");
+    expect((await t.textContent(".hw-state")).includes("Введён"), "в кабинете не видно, что код введён");
+    await fixHw(t);
+    await tutor.shot("03-entered");
+
+    // новый код посреди боя: бой не прерывается, ворота закрываются на следующем
+    await t.click("#hw-new");
+    await t.waitForFunction((old) => document.querySelector("#hw-code")?.textContent !== old, code);
+    await pull(k);
+    await k.click("#opt0");
+    await tick(k, 2500);
+    expect(await inGame(k), "новый код прервал идущий бой");
+    await k.click("#btn-quit");
+    await tick(k, 600);
+    expect(await k.locator("#home-hw").isVisible(), "после нового кода ворота не закрылись");
+
+    // обзор ученика: код домашки сверху
+    await t.goto(hw.base + "tutor.html#/s/kid-HWK234");
+    await t.waitForSelector("#hw-code");
+    await fixHw(t);
+    await tutor.shot("04-overview");
+
+    // маленький телефон: карточка целиком влезает по ширине
+    small = await openPage("homework-small", hw.base + "index.html", kidStorage, { width: 360, height: 640 });
+    await enter(small.p);
+    await small.p.waitForSelector("#home-hw:not([hidden])");
+    await tick(small.p, 400);
+    expect(
+      await small.p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      "на маленьком телефоне главная с кодом домашки шире экрана",
+    );
+    await small.shot("01-locked");
+    await small.shot("01b-locked-full", [], { fullPage: true });
+
+    // репетитор выключил режим — бои открыты, когда игра узнает об этом
+    await t.goto(hw.base + "tutor.html#/s/kid-HWK234/homework");
+    await t.waitForSelector("#hw-on");
+    await t.click(".hw-switch");
+    await t.waitForFunction(() => !document.querySelector("#hw-code"));
+    await pull(k);
+    expect(await k.locator("#btn-campaign").isVisible(), "режим выключен, а «В бой!» не вернулся");
+  } catch (e) {
+    errors.push(`[homework] шаг упал: ${e.message.split("\n")[0]}`);
+    await tutor.shot("FAILED");
+    await kid?.shot("FAILED");
+  }
+  if (kid) await kid.dump("homework-kid");
+  await tutor.ctx.close();
+  await kid?.ctx.close();
+  await small?.ctx.close();
+  hw.server.close();
 }
 
 await browser.close();

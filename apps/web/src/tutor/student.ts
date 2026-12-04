@@ -1,8 +1,9 @@
 // Страница ученика: вкладки «Обзор», «История», «Задания», «Настройки».
 // В обзоре — неделя, «Отчёт родителям», задания, списки слов («Трудные», «Забывает», «Не видел») и «Слова на занятие»
-// (расчёты — report.ts); у ученика, который ещё не входил, — код для входа. Настройки — settings.ts.
+// (расчёты — report.ts); у ученика, который ещё не входил, — код для входа; включён «Код домашки» — он сверху
+// (homework.ts). Настройки — settings.ts.
 // Адрес вкладки: #/s/:id (обзор), #/s/:id/history, #/s/:id/tasks, #/s/:id/settings
-// (старые #/s/:id/words и #/s/:id/login ведут в настройки).
+// (старые #/s/:id/words и #/s/:id/login ведут в настройки, #/s/:id/homework — в настройки к коду домашки).
 import type { Student } from "@repetitor/shared";
 import { esc } from "../lib/dom.js";
 import { today } from "../lib/date.js";
@@ -27,6 +28,7 @@ import { drawHero } from "../render/hero.js";
 import { renderHistoryTab } from "./history.ts";
 import { heroInfo } from "./hero.ts";
 import { accessHTML, bindAccess, renderSettingsTab } from "./settings.ts";
+import { mountHomework } from "./homework.ts";
 
 const TABS: [string, string][] = [
   ["", "Обзор"],
@@ -47,9 +49,9 @@ export async function renderStudent(id: string, tab: string) {
     app.innerHTML = `<section class="screen"><p class="note">Ученик не найден.</p><a class="link" href="#/">К списку</a></section>`;
     return;
   }
-  // старые адреса: «Слова и лимиты» и «Вход» теперь разделы настроек
-  const section = tab === "login" ? "access" : "";
-  if (tab === "words" || tab === "login") tab = "settings";
+  // старые адреса: «Слова и лимиты» и «Вход» теперь разделы настроек; #/s/:id/homework — код домашки
+  const section = tab === "login" ? "access" : tab === "homework" ? "homework" : "";
+  if (tab === "words" || tab === "login" || tab === "homework") tab = "settings";
   if (!TABS.some(([t]) => t === tab)) tab = "";
   const p = s.profile,
     lvl = p ? levelOf(p.xp) : 0;
@@ -220,13 +222,15 @@ function weekPanel(s: Student, lvl: number): string {
 function overviewTab(root: HTMLElement, s: Student, lvl: number) {
   if (!s.profile) {
     // ученик ещё не входил: показывать нечего, зато нужен код
-    root.innerHTML = `${accessHTML(s)}
+    root.innerHTML = `${accessHTML(s)}${homeworkPanel(s)}
       <p class="note">Когда ученик войдёт по коду и сыграет первый бой, здесь появятся неделя, слова и задания. Задание и свои слова можно задать уже сейчас — на соседних вкладках.</p>`;
     bindAccess(s);
+    bindHomeworkPanel(s);
     return;
   }
   const tasks = tasksSummary(s);
   root.innerHTML = `
+    ${homeworkPanel(s)}
     ${weekPanel(s, lvl)}
     <div class="panel">
       <div class="row tutor-top"><h2>Задания</h2><a class="link" href="${tabUrl(s.id, "tasks")}">${tasks ? "Все задания →" : "Задать →"}</a></div>
@@ -234,6 +238,7 @@ function overviewTab(root: HTMLElement, s: Student, lvl: number) {
     </div>
     ${wordsPanel(s)}
     ${heroBlock(s, lvl)}`;
+  bindHomeworkPanel(s);
   animateHero(s.profile);
   const parent = q("#parent");
   q<HTMLButtonElement>("#parent-open").onclick = () => (parent.hidden = !parent.hidden);
@@ -299,6 +304,16 @@ function overviewTab(root: HTMLElement, s: Student, lvl: number) {
         m,
       );
   };
+}
+
+/** Код домашки в обзоре — только когда режим включён: после занятия код нужен сразу, без похода в настройки. */
+const homeworkPanel = (s: Student) =>
+  s.homework?.on
+    ? `<div class="panel"><div class="row tutor-top"><h2>Код домашки</h2><a class="link" href="${tabUrl(s.id, "homework")}">В настройках →</a></div><div id="hw"></div></div>`
+    : "";
+function bindHomeworkPanel(s: Student) {
+  const el = document.getElementById("hw");
+  if (el) mountHomework(el, s);
 }
 
 let heroTimer = 0;

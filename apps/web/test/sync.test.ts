@@ -70,3 +70,70 @@ describe("режим ответа от репетитора", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 });
+
+describe("код домашки", () => {
+  beforeEach(() => vi.unstubAllGlobals());
+
+  /** Сервер: /me говорит, закрыты ли бои; /me/homework принимает только 4821. */
+  async function loadHw(locked: boolean) {
+    localStorage.clear();
+    localStorage.setItem("sb_token", JSON.stringify("k"));
+    localStorage.setItem("sb_tutor_name", JSON.stringify("Маша"));
+    const state = { locked, since: locked ? "2026-12-04T10:00:00.000Z" : null };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: URL, init: RequestInit) => {
+        const path = String(url);
+        if (path.endsWith("/api/me")) return new Response(JSON.stringify({ ...me({}), homework: state }));
+        if (path.endsWith("/api/me/homework")) {
+          if (JSON.parse(String(init.body)).code !== "4821")
+            return new Response(JSON.stringify({ error: "wrong code", left: 3 }), { status: 403 });
+          state.locked = false;
+          state.since = null;
+          return new Response(JSON.stringify(state));
+        }
+        return new Response("{}", { status: 404 });
+      }),
+    );
+    vi.resetModules();
+    const sync = await import("../src/net/sync.ts");
+    const hw = await import("../src/progress/homework.ts");
+    return { sync, hw };
+  }
+
+  it("закрыто с сервера: неверный код — «не тот», верный — бои открыты", async () => {
+    const { sync, hw } = await loadHw(true);
+    expect(hw.hwLocked()).toBe(false); // пока сервер не сказал — играем как раньше
+    await sync.pull();
+    expect(hw.hwLocked()).toBe(true);
+    expect(hw.hwSince()).toBe("2026-12-04T10:00:00.000Z");
+    expect(await sync.enterHomework("1111")).toEqual({ ok: false, why: "wrong", left: 3 });
+    expect(hw.hwLocked()).toBe(true);
+    expect(await sync.enterHomework("4821")).toEqual({ ok: true });
+    expect(hw.hwLocked()).toBe(false);
+  });
+
+  it("без сети проверить нельзя, ворота остаются закрытыми", async () => {
+    const { sync, hw } = await loadHw(true);
+    await sync.pull();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+    expect(await sync.enterHomework("4821")).toEqual({ ok: false, why: "offline" });
+    expect(hw.hwLocked()).toBe(true);
+  });
+
+  it("гостю и после выхода не применяется", async () => {
+    const { sync, hw } = await loadHw(true);
+    await sync.pull();
+    localStorage.removeItem("sb_token");
+    expect(hw.hwLocked()).toBe(false);
+    localStorage.setItem("sb_token", JSON.stringify("k"));
+    expect(await sync.logout()).toBe(true);
+    expect(hw.hwLocked()).toBe(false);
+    expect(localStorage.getItem("sb_homework")).toBe("null");
+  });
+});

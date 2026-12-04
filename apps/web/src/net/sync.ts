@@ -1,6 +1,13 @@
 // Синхронизация с сервером репетитора. Игра работает и без сети: localStorage — основная копия на
 // устройстве, сервер — общая. Без сети изменения копятся (sb_dirty) и уходят, когда она появится.
-import type { JoinResponse, MeResponse, ProgressConflict, ProgressResponse } from "@repetitor/shared";
+import type {
+  HomeworkError,
+  HomeworkResponse,
+  JoinResponse,
+  MeResponse,
+  ProgressConflict,
+  ProgressResponse,
+} from "@repetitor/shared";
 import { HttpError, request } from "./http.ts";
 import { LS } from "../state/storage.ts";
 import { P, onSave, replaceProfile, resetProfile } from "../state/profile.ts";
@@ -9,6 +16,7 @@ import { setStats, stats } from "../state/stats.ts";
 import { saveSettings, settings } from "../state/settings.ts";
 import { setCustomRaw } from "../topics/words/pools.js";
 import { TASKS_KEY } from "../progress/tasks.ts";
+import { HOMEWORK_KEY } from "../progress/homework.ts";
 
 const K = { token: "sb_token", rev: "sb_rev", dirty: "sb_dirty", name: "sb_tutor_name", guest: "sb_guest" };
 // не чаще раза в 30 с: бесплатный уровень Yandex Cloud — 100 тыс. запросов к API Gateway в месяц
@@ -47,12 +55,15 @@ function forget() {
   LS.set(K.token, null);
   LS.set(K.dirty, false);
   LS.set(TASKS_KEY, []);
+  LS.set(HOMEWORK_KEY, null);
 }
 
 /** Берёт данные с сервера: прогресс, если он новее, и настройки репетитора. */
 function adopt(me: MeResponse, takeProgress: boolean) {
   LS.set(K.name, me.name);
   LS.set(TASKS_KEY, me.tasks || []);
+  // код домашки: закрыты ли бои (сам код сервер не присылает); старый сервер без поля — открыты
+  LS.set(HOMEWORK_KEY, me.homework ?? null);
   const s = me.settings || {};
   if (s.words) settings.words = s.words;
   if (s.customWords !== undefined) {
@@ -155,6 +166,35 @@ export async function join(code: string): Promise<string> {
   return r.name;
 }
 
+/** Чем кончилась проверка кода домашки. */
+export type HomeworkResult =
+  | { ok: true }
+  | { ok: false; why: "wrong"; left: number }
+  | { ok: false; why: "many"; retryAt: string | null }
+  | { ok: false; why: "offline" | "error" };
+
+/** Ученик вводит код из домашки. Проверяет только сервер: без сети проверить нельзя. */
+export async function enterHomework(code: string): Promise<HomeworkResult> {
+  if (!linkedName()) return { ok: true };
+  if (navigator.onLine === false) return { ok: false, why: "offline" };
+  try {
+    const r = await api<HomeworkResponse>("POST", "/me/homework", { code });
+    LS.set(HOMEWORK_KEY, r);
+    return { ok: true };
+  } catch (e) {
+    if (!(e instanceof HttpError)) return { ok: false, why: "offline" };
+    const b = (e.body || {}) as HomeworkError;
+    if (e.status === 403) return { ok: false, why: "wrong", left: b.left ?? 0 };
+    if (e.status === 429) return { ok: false, why: "many", retryAt: b.retryAt ?? null };
+    // код ученика сменили или удалили — заданий учителя у него больше нет, кода домашки тоже
+    if (e.status === 401) {
+      forget();
+      return { ok: true };
+    }
+    return { ok: false, why: "error" };
+  }
+}
+
 /** «Выйти»: устройство бывает общим (учитель дала поиграть со своего телефона). Сначала отправляем
  * прогресс, потом стираем ученика с устройства: иначе следующий игрок продолжит чужого героя, а войдя
  * по своему коду, отправит его к себе. Без сети не выходим — неотправленное потерялось бы. */
@@ -168,6 +208,7 @@ export async function logout(): Promise<boolean> {
   LS.set(K.name, null);
   LS.set(K.rev, 0);
   LS.set(TASKS_KEY, []);
+  LS.set(HOMEWORK_KEY, null);
   setGuest(false);
   resetProfile();
   LS.set("sb2_profile", P);

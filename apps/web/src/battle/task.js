@@ -29,7 +29,7 @@ import { duckMusic } from "../audio/music.js";
 import { heartSVG } from "../ui/icons.js";
 import { confetti } from "../ui/confetti.js";
 import { home } from "../ui/screens/home.js";
-import { G, newRun, openChest, startBoss } from "./run.js";
+import { G, homeworkStop, newRun, openChest, startBoss } from "./run.js";
 import { bossCv, renderHUD } from "./hud.js";
 import { clearRound, later } from "./round.js";
 import { pop, rel } from "./effects.js";
@@ -123,6 +123,8 @@ function guardianBoss(task, es) {
 
 /** Начать бой по заданию: логово или (когда все монстры побеждены) Хранитель. */
 export function startTask(id) {
+  // бои закрыты кодом домашки: homeworkStop сам уводит к вводу кода, это не «задание недоступно»
+  if (homeworkStop()) return true;
   const task = taskById(id);
   if (!task) return false;
   const es = taskEntries(task);
