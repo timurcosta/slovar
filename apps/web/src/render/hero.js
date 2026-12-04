@@ -1024,14 +1024,10 @@ export function drawHero(cv, eq, wrap, fr = 0) {
       }
     }
     if (eq.helmet === "planetcrown") {
-      // обруч и планета с кольцом летает над головой
+      // обруч; планета с кольцом летает над головой — рисуется поверх контура (ниже), чтобы не слипалась с головой
       R(ox + 7, oy + 1, 6, 1, "#c77dff");
       P(ox + 9, oy + 1, "#ffd23f");
       P(ox + 10, oy + 1, "#45d1e6");
-      const px0 = ox + 8 + Math.round(4 * Math.sin((fr || 0) * 0.35));
-      R(px0, oy - 5, 3, 3, "#ff7a1a");
-      P(px0, oy - 5, "#ffd23f");
-      R(px0 - 1, oy - 4, 5, 1, "#fff3a0");
     }
     if (eq.helmet === "universecrown") {
       // обруч; нимб из звёзд рисуется поверх контура (ниже), иначе звёзды слипаются в тёмный ком
@@ -1446,6 +1442,16 @@ export function drawHero(cv, eq, wrap, fr = 0) {
   outlineAll(x, CW, CH);
   petGlow(x, CW, CH, pet, fr, TOP);
   x.setTransform(1, 0, 0, 1, LX, TOP);
+  // Планетарная корона: планета с кольцом облетает голову
+  if (eq.helmet === "planetcrown") {
+    const px0 = ox + 8 + Math.round(4 * Math.sin((fr || 0) * 0.35));
+    R(px0, oy - 4, 3, 3, "#ff7a1a");
+    R(px0, oy - 4, 2, 1, "#ffd23f");
+    P(px0 + 2, oy - 2, "#c0501a");
+    R(px0 - 1, oy - 3, 5, 1, "#fff3a0");
+    P(px0 - 2, oy - 3, "#c9a227");
+    P(px0 + 4, oy - 3, "#c9a227");
+  }
   // Корона Вселенной: парящий нимб из 6 звёзд крутится над головой (без контура — светится)
   if (eq.helmet === "universecrown")
     for (let i = 0; i < 6; i++) {
