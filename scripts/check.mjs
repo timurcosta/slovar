@@ -1507,6 +1507,7 @@ async function act2W4(p, shot, { expect }) {
   await shot("14-virus-victory");
   await tick(p, 1000);
   await shot("15-virus-chest");
+  expect((await p.textContent("#chest-loot")).includes("Неон-райдер"), "в сундуке Вируса нет Неон-райдера");
   await p.click("#btn-next");
   await tick(p, 600);
   await w45Gallery(p, 4);
@@ -1644,6 +1645,8 @@ async function act2W5(p, shot, { expect }) {
   await tick(p, 1000);
   await p.locator("#btn-next").scrollIntoViewIfNeeded();
   await shot("25-emperor-chest");
+  // трофеи Императора: Крылья Бездны в сундуке, Клинок Владыки Слова — в новых предметах
+  expect((await p.textContent("#chest-loot")).includes("Крылья Бездны"), "в сундуке Императора нет Крыльев Бездны");
   await p.click("#btn-next");
   await tick(p, 500);
   expect(await has(p, "#s-story:not([hidden])"), "нет комикса конца Акта 2");
@@ -1657,6 +1660,7 @@ async function act2W5(p, shot, { expect }) {
   await tick(p, 800);
   expect(await has(p, "#s-end:not([hidden])"), "после комикса нет итогов");
   expect((await p.textContent("#end-title")) === "Акт 2 пройден!", "итоги не «Акт 2 пройден!»");
+  expect((await p.textContent("#end-loot")).includes("Клинок Владыки Слова"), "в итогах нет Клинка Владыки Слова");
   await shot("28-act2-done");
   await p.click("#btn-home");
   await tick(p, 800);

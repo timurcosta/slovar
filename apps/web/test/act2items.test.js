@@ -69,6 +69,15 @@ describe("вещи миров открываются по ходу мира", ()
     expect(prizesOf("Бур-Буквоед", w3.prize)).toEqual(["crystalpick"]);
   });
 
+  it("Император открывает ГИПЕР (уровень — отдельно), до него ГИПЕР закрыт", () => {
+    if (bossIdx(EMPEROR) < 0) return;
+    const hyper = ITEMS.filter((i) => i.hyper);
+    expect(hyper.every((i) => itemLocked(i, { ...base(), beaten: upTo("Замазка Корректорша") }))).toBe(true);
+    expect(hyper.every((i) => !itemLocked(i, { ...base(), beaten: upTo(EMPEROR) }))).toBe(true);
+    expect(lockText(ITEM.starstaff)).toBe("Победи Императора Помарка");
+    expect(BOSSES[bossIdx(EMPEROR)].final).toBe(true);
+  });
+
   it("башня вещи миров не открывает", () => {
     const p = { ...base(), towerBest: 100, beaten: [] };
     expect(act2.every((i) => itemLocked(i, p))).toBe(true);
