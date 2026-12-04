@@ -809,9 +809,9 @@ async function act2Sphinx(p, shot, { expect }) {
   expect(await p.locator("#opts").isVisible(), "после прощения нет выбора из двух букв");
   await shot("13-exam-pick");
   await act2Answer(p);
-  await tick(p, 900);
+  await tick(p, 1500); // после огня питомца: кадр посреди эффекта не повторяется побайтно
   await shot("14-exam-seal");
-  await tick(p, 1600);
+  await tick(p, 1000);
   // дальше бой до второй формы и до победы
   for (let n = 0; n < 40 && !(await has(p, "#boss-wrap.form2")); n++) {
     await act2Answer(p);
