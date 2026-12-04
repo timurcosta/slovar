@@ -41,6 +41,11 @@ import * as vfx from "./vfx.js";
 import { diffMul } from "./difficulty.js";
 import { growOnCorrect, growOnMiss } from "./growth.js";
 import { TASK_U, guardianGone, guardianLeaves, taskHit, taskMiss, taskNext } from "./task.js";
+import { WORLDS } from "../content/worlds/index.js";
+import { TRICKS, clearLive, liveBlocks, liveKey, liveKeyUp, startTrick } from "./tricks/index.js";
+import { OLD_MANUAL, pickTricks } from "./tricks/budget.js";
+import { chal } from "./challenges/index.js";
+import "./attacks/index.js";
 
 export function clearRound() {
   if (!G) return;
@@ -59,6 +64,7 @@ const WORD_FX = ["fog", "flip", "tiny", "dark", "lens", "glitchy", "scrambled", 
 const HAND = TOUCH ? "пальцем" : "мышкой";
 /** Убрать следы подлянок: классы слова, кляксы, двойки, лёд, часы, перелёт кнопок. */
 function clearTricks() {
+  clearLive(); // подлянки Акта 2 (battle/tricks) убирают за собой сами
   $("word").classList.remove(...WORD_FX);
   $("opts").classList.remove("swapping");
   document.querySelectorAll(".trick").forEach((el) => el.remove());
@@ -71,6 +77,7 @@ function clearTricks() {
     G.mobs = {};
     G.cups = null;
     G.bubble = null;
+    G.hold = 0;
   }
 }
 /** Подсказка под словом: как справиться с подлянкой. */
@@ -219,6 +226,10 @@ const MINION_SAY = {
   spider: ["Паучата, ко мне!", "Детки, держите кнопки!"],
   shadow: ["Тени, хватайте!", "Тьма, лезь на кнопки!"],
 };
+for (const w of WORLDS) {
+  Object.assign(MINION, w.minions);
+  Object.assign(MINION_SAY, w.minionSay);
+}
 const hostOf = (k) => (k === "t" ? $("typer") : $("opt" + k));
 /** В режиме «Пишу сам» поле закрыто, пока на нём миньоны, пузырь или лёд. */
 function typerLock() {
@@ -288,7 +299,10 @@ function popBubble(k) {
 /** Клавиши для подлянок (вешается в main.js на keydown): лёд, отбить супер-удар, миньоны и пузырь на поле ввода.
  *  Возвращает true, если клавиша ушла на подлянку. */
 export function trickKey(e) {
-  if (!G || e.repeat || ["Shift", "Control", "Alt", "Meta", "Tab"].includes(e.key)) return false;
+  if (!G || ["Shift", "Control", "Alt", "Meta", "Tab"].includes(e.key)) return false;
+  // подлянки Акта 2 сами решают про повтор клавиши (Самум держат)
+  if (!G.locked && liveKey(e)) return true;
+  if (e.repeat) return false;
   if (G.orb && G.orb.live) {
     G.orb.hit();
     return true;
@@ -308,6 +322,8 @@ export function trickKey(e) {
   }
   return false;
 }
+/** Отпустили клавишу (вешается в main.js на keyup): подлянки, которые держат (Самум). */
+export const trickKeyUp = (e) => !!G && !G.locked && liveKeyUp(e);
 
 // ---------- супер-удар ----------
 const CHARGE_FULL = 4;
@@ -452,7 +468,8 @@ function continueOrLose(next) {
 export function wordQueue(b) {
   const pool = poolFor(b);
   if (b.pool === "train") return shuffle(pool);
-  return buildQueue(pool, stats, Date.now(), { random: Math.random, freshLeft: freshLeft() });
+  const q = buildQueue(pool, stats, Date.now(), { random: Math.random, freshLeft: freshLeft() });
+  return chal(G, "queue", q) || q; // вызовы подмешивают свои слова (Экзамен)
 }
 
 /** Как отвечать на слово: вписать целиком (true) или выбрать букву. G.answer — режим боя (newRun). */
@@ -479,6 +496,30 @@ export function setTyping(on) {
   }, 400);
 }
 
+/** Контекст для подлянки из реестра (описание — battle/tricks/registry.js). */
+function trickCtx(e, qid, still) {
+  return {
+    G,
+    e,
+    type: G.type,
+    word: $("word"),
+    still,
+    later,
+    tip,
+    dropTip,
+    say,
+    // часы стоят, пока подлянка закрывает слово (G.hold — счётчик); release можно звать сколько угодно раз
+    hold() {
+      G.hold = (G.hold || 0) + 1;
+      let held = true;
+      return () => {
+        if (!held || !G || G.qid !== qid) return;
+        held = false;
+        G.hold = Math.max(0, G.hold - 1);
+      };
+    },
+  };
+}
 export function nextQ() {
   G.hpLag = 0; // все удары прошлого ответа уже показаны
   if (G.kind !== "task") {
@@ -533,14 +574,27 @@ export function nextQ() {
   G.guard = false;
   const still = () => G && G.qid === qid && !G.locked;
   const RT = roundTime() * 1000;
-  if (ab.includes("tiny") && Math.random() < 0.6)
+  // Акт 2: на слово выпадает ровно budget ручных подлянок (не та, что в прошлом слове); у Акта 1 — каждая со своим шансом
+  const picked = G.boss.budget
+    ? pickTricks(
+        ab,
+        G.boss.budget,
+        G.lastTricks || [],
+        [...OLD_MANUAL, ...Object.keys(TRICKS)],
+        (k) => (k === "swap" ? !G.type : k === "rush" ? !!settings.timer : !TRICKS[k]?.ok || TRICKS[k].ok(G)),
+        Math.random,
+      )
+    : null;
+  if (picked) G.lastTricks = [...picked];
+  const on = (k, p) => (picked ? picked.has(k) : ab.includes(k) && (p >= 1 || Math.random() < p));
+  if (on("tiny", 0.6))
     later(() => {
       if (!still()) return;
       $("word").classList.add("tiny");
       tip("нажми на слово, и оно вырастет");
       say("Уменьшатор! Хи-хи");
     }, 500);
-  if (ab.includes("flip") && Math.random() < 0.55)
+  if (on("flip", 0.55))
     later(
       () => {
         if (!still()) return;
@@ -549,7 +603,7 @@ export function nextQ() {
       },
       300 + Math.random() * 400,
     );
-  if (ab.includes("ink") && Math.random() < 0.65)
+  if (on("ink", 0.65))
     later(
       () => {
         if (!still()) return;
@@ -573,7 +627,7 @@ export function nextQ() {
       },
       400 + Math.random() * 700,
     );
-  if (ab.includes("stamp") && Math.random() < 0.7)
+  if (on("stamp", 0.7))
     later(
       () => {
         if (!still()) return;
@@ -604,7 +658,7 @@ export function nextQ() {
       },
       400 + Math.random() * 500,
     );
-  if (ab.includes("lens") && Math.random() < 0.75)
+  if (on("lens", 0.75))
     later(
       () => {
         if (still()) {
@@ -614,7 +668,7 @@ export function nextQ() {
       },
       300 + Math.random() * 500,
     );
-  if (ab.includes("cloud") && Math.random() < 0.7)
+  if (on("cloud", 0.7))
     later(
       () => {
         if (!still()) return;
@@ -636,7 +690,7 @@ export function nextQ() {
       },
       300 + Math.random() * Math.max(400, RT * 0.3),
     );
-  if (ab.includes("scramble") && Math.random() < 0.6)
+  if (on("scramble", 0.6))
     later(
       () => {
         if (!still()) return;
@@ -652,7 +706,7 @@ export function nextQ() {
       },
       300 + Math.random() * 400,
     );
-  if (ab.includes("glitch") && Math.random() < 0.75) {
+  if (on("glitch", 0.75)) {
     const GL = "ЖЩЪЫЭЮЯФЦШ#%&@";
     const glitch = (n) =>
       later(
@@ -679,7 +733,7 @@ export function nextQ() {
       );
     glitch(0);
   }
-  if (ab.includes("freeze") && Math.random() < 0.7)
+  if (on("freeze", 0.7))
     later(
       () => {
         if (!still()) return;
@@ -706,7 +760,7 @@ export function nextQ() {
       },
       900 + Math.random() * Math.max(600, RT * 0.45),
     );
-  if (ab.includes("dark") && Math.random() < 0.6)
+  if (on("dark", 0.6))
     later(
       () => {
         if (still()) {
@@ -716,7 +770,7 @@ export function nextQ() {
       },
       500 + Math.random() * 600,
     );
-  if (ab.includes("web") && Math.random() < 0.65) {
+  if (on("web", 0.65)) {
     if (!G.type) {
       // паутина на одной кнопке (на любой, не подсказка): нажатия рвут её, а не отвечают
       later(() => {
@@ -749,7 +803,7 @@ export function nextQ() {
       stick(3);
     }
   }
-  if (ab.includes("rush") && settings.timer && Math.random() < 0.6)
+  if (settings.timer && on("rush", 0.6))
     later(
       () => {
         if (!still() || !G.rage) return;
@@ -787,7 +841,7 @@ export function nextQ() {
       },
       700 + Math.random() * Math.max(500, RT * 0.3),
     );
-  if (ab.includes("fog"))
+  if (on("fog", 1))
     later(
       () => {
         if (G && G.qid === qid && !G.locked) {
@@ -797,7 +851,7 @@ export function nextQ() {
       G.type ? 2200 : 1800,
     );
   // путаница только в выборе буквы: кнопки заметно перелетают крест-накрест, во время перелёта не нажимаются
-  if (ab.includes("swap") && !G.type && Math.random() < 0.6)
+  if (!G.type && on("swap", 0.6))
     later(
       () => {
         if (!still()) return;
@@ -816,7 +870,7 @@ export function nextQ() {
       },
       500 + Math.random() * 400,
     );
-  if (ab.includes("minions") && Math.random() < 0.65)
+  if (on("minions", 0.65))
     later(
       () => {
         if (!still()) return;
@@ -829,7 +883,7 @@ export function nextQ() {
       },
       400 + Math.random() * 500,
     );
-  if (ab.includes("cups") && Math.random() < 0.6)
+  if (on("cups", 0.6))
     later(
       () => {
         if (!still()) return;
@@ -878,7 +932,7 @@ export function nextQ() {
       },
       300 + Math.random() * 300,
     );
-  if (ab.includes("bubble") && Math.random() < 0.6)
+  if (on("bubble", 0.6))
     later(
       () => {
         if (!still()) return;
@@ -905,17 +959,27 @@ export function nextQ() {
       },
       400 + Math.random() * 600,
     );
+  // подлянки Акта 2 из реестра (battle/tricks): срабатывают в первую секунду слова
+  for (const [k, d] of Object.entries(TRICKS)) {
+    if ((d.ok && !d.ok(G)) || !on(k, d.p)) continue;
+    later(
+      () => {
+        if (still()) startTrick(k, trickCtx(e, qid, still));
+      },
+      d.at[0] + Math.random() * (d.at[1] - d.at[0]),
+    );
+  }
   if (ab.includes("charge")) {
     // заряд копится и пока ты думаешь: каждые 6 с
     const iv = setInterval(() => {
-      if (!G || G.locked || G.qid !== qid) return;
+      if (!G || G.locked || G.qid !== qid || G.hold) return;
       addCharge();
     }, 6000);
     G.ints.push(iv);
   }
   if (ab.includes("regen")) {
     const iv = setInterval(() => {
-      if (!G || G.locked || G.qid !== qid || G.hp <= 0) return;
+      if (!G || G.locked || G.qid !== qid || G.hp <= 0 || G.hold) return;
       const before = G.hp;
       G.hp = Math.min(G.boss.hp, G.hp + 3);
       if (G.hp > before) {
@@ -955,6 +1019,7 @@ function changeForm(f) {
       pal: f.pal || G.boss.pal,
       atk: f.atk ? { ...(ATTACK[f.pal || G.boss.pal] || {}), ...f.atk } : G.boss.atk,
       ab,
+      budget: f.budget ?? G.boss.budget, // в последней форме босса мира подлянок на слово больше
     };
     drawBoss(bossCv, G.boss);
     $("boss-name").textContent = f.name;
@@ -1031,14 +1096,22 @@ function startRage() {
   G.rage = { T, t0: performance.now() };
   // Ускорение и Ярость видно на полоске: иначе ребёнок не замечает, что времени стало меньше
   const fast = G.boss.ab.includes("haste") ? Math.round((1 - Math.pow(0.95, G.q - 1)) * 100) : 0;
-  $("rage-label").textContent = G.enraged
-    ? "Атака босса · ЯРОСТЬ!"
-    : fast
-      ? `Атака босса · быстрее на ${fast}%`
-      : "Атака босса";
+  const label = G.enraged ? "Атака босса · ЯРОСТЬ!" : fast ? `Атака босса · быстрее на ${fast}%` : "Атака босса";
+  $("rage-label").textContent = label;
+  $("rage-wrap").classList.remove("held");
   $("rage-wrap").classList.toggle("hot", G.enraged || fast >= 10);
   if (fast && G.q % 4 === 1) later(() => say(pick(["Ускоряюсь!", "Быстрее, быстрее!", "Не успеешь!"])), 1200);
+  // честность (Акт 2): пока висит новая подлянка (G.hold), часы стоят
+  let last = performance.now(),
+    held = false;
   const tick = (now) => {
+    if (G.hold) G.rage.t0 += now - last;
+    last = now;
+    if (!!G.hold !== held) {
+      held = !!G.hold;
+      $("rage-wrap").classList.toggle("held", held);
+      $("rage-label").textContent = held ? "Подлянка! Часы стоят" : label;
+    }
     const t0 = G.rage.t0,
       p = Math.min(1, (now - t0) / T);
     $("rage-fill").style.transform = `scaleX(${p})`;
@@ -1079,6 +1152,7 @@ export function answer(i) {
     popBubble(i);
     return;
   }
+  if (i !== null && liveBlocks(i)) return;
   G.locked = true;
   clearRound();
   const { e, slot, opts } = G.cur;
@@ -1109,13 +1183,57 @@ export function typed(text) {
     popBubble("t");
     return;
   }
+  if (text !== null && liveBlocks("t")) return;
   G.locked = true;
   clearRound();
   $("type-in").readOnly = true;
   $("type-go").disabled = true;
   clearTricks();
+  const ok = text !== null && norm(text) === norm(G.cur.e.word);
+  // вызов прощает ошибку (Экзамен): правильное слово не показываем, а даём выбрать букву
+  if (!ok && text !== null && chal(G, "miss", G.cur.e) === "forgive") {
+    forgive(G.cur.e);
+    return;
+  }
   renderTyped(text === null ? "" : text.trim());
-  resolve(text !== null && norm(text) === norm(G.cur.e.word), text === null);
+  resolve(ok, text === null);
+}
+/**
+ * Прощённая ошибка (Экзамен, «Пишу сам»): ошибка записывается в статистику, серия сбрасывается, но сердце не
+ * снимается и босс не бьёт. Слово остаётся с пропуском, дальше — выбор из двух букв, как в «Выборе буквы».
+ */
+function forgive(e) {
+  G.streak = 0;
+  G.bossMistakes++;
+  logAnswer(e.word, false, stat(e.word, "wrong", true));
+  G.mistakes[e.word] = (G.mistakes[e.word] || 0) + 1;
+  renderTyped(null);
+  const fb = $("feedback");
+  fb.className = "feedback";
+  fb.innerHTML =
+    `<b>Подумай ещё!</b> Сердце цело, выбери букву` +
+    (e.hint ? `<span class="fb-hint">Подсказка: ${esc(e.hint)}</span>` : "");
+  say(pick(["Подумай ещё!", "Не спеши, загадка хитрая!", "Попробуй ещё раз!"]));
+  tone(500, 0.18, "triangle", 0.04, 700);
+  renderHUD();
+  save();
+  const qid = G.qid;
+  later(
+    () => {
+      if (!G || G.qid !== qid || G.hp <= 0) return;
+      setTyping(false);
+      renderWord(null);
+      [0, 1].forEach((i) => {
+        const b = $("opt" + i);
+        b.className = "opt";
+        b.disabled = false;
+        b.querySelector("span").textContent = G.cur.opts[i];
+      });
+      G.locked = false;
+      startRage();
+    },
+    e.hint ? 2200 : 1200,
+  );
 }
 function resolve(ok, timeout) {
   const { e, slot } = G.cur;
@@ -1142,6 +1260,7 @@ function resolve(ok, timeout) {
       blocked = true;
     }
     logAnswer(e.word, true, stat(e.word, "right", !!G.type));
+    chal(G, "hit", e);
     // в задании жизни — сердечки монстров: любой удар снимает ровно одно (TASK_U), числа урона те же
     const lagK = G.kind === "task" && dmg ? TASK_U / dmg : 1;
     // урон делится: свою долю питомец наносит сам, своей атакой; полоска жизней падает в момент каждого удара

@@ -1,0 +1,36 @@
+/* Свиток загадок Сфинкса: полоска пергамента с шестью сургучными печатями над боссом */
+.exam-seals {
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px;
+  background: #f4e2b8;
+  border: 2px solid #6b4423;
+  box-shadow:
+    -6px 0 0 -2px #d9b878,
+    6px 0 0 -2px #d9b878;
+  pointer-events: none;
+}
+.exam-seals i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ff7a7a 0 2px, #c0283a 3px);
+  border: 2px solid #6b0f1e;
+}
+.exam-seals i.broke {
+  background: #c9b48a;
+  border-color: #8a7350;
+  border-style: dashed;
+  animation: sealbreak 0.4s ease-out;
+}
+@keyframes sealbreak {
+  0% {
+    transform: scale(1.6) rotate(-20deg);
+    background: #ffd23f;
+  }
+}

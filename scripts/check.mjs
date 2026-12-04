@@ -582,6 +582,270 @@ const LEGACY = {
   storySeen: 1,
 };
 
+// ---------- Акт 2 ----------
+/** Свои слова «о, не а»: верная кнопка известна. С ошибками в прошлом — для Экзамена Сфинкса. */
+const ACT2_WORDS = [
+  "к(о/а)рова",
+  "м(о/а)локо",
+  "с(о/а)бака",
+  "в(о/а)рона",
+  "п(о/а)года",
+  "г(о/а)рох",
+  "к(о/а)рзина",
+  "м(о/а)роз",
+  "п(о/а)суда",
+  "с(о/а)рока",
+  "т(о/а)пор",
+  "г(о/а)род",
+  "ог(о/а)род",
+  "к(о/а)ньки",
+  "п(о/а)мидор",
+  "б(о/а)ран",
+];
+const ACT2_STATS = {
+  корова: { right: 1, wrong: 4, streak: 0, last: wordAt(3, "16:00"), lastWrong: wordAt(3, "16:00") },
+  ворона: { right: 2, wrong: 5, streak: 0, last: wordAt(3, "16:01"), lastWrong: wordAt(3, "16:01") },
+  погода: { right: 0, wrong: 3, streak: 0, last: wordAt(2, "16:02"), lastWrong: wordAt(2, "16:02") },
+  сорока: { right: 1, wrong: 2, streak: 0, last: wordAt(2, "16:03"), lastWrong: wordAt(2, "16:03") },
+  посуда: { right: 3, wrong: 1, streak: 1, last: wordAt(1, "16:04"), lastWrong: wordAt(5, "16:04") },
+  помидор: { right: 4, wrong: 2, streak: 2, last: wordAt(1, "16:05"), lastWrong: wordAt(6, "16:05") },
+};
+const ACT2_STORAGE = { sb_settings: { words: "custom" }, sb_custom: ACT2_WORDS.join("\n") };
+// кампания пройдена до Тени (сохранение до Акта 2, rv 3); Сила 120 — Тень падает с одного удара
+const ACT2_KID = {
+  name: "Тест",
+  profile: {
+    ...VETERAN,
+    rv: 3,
+    unlocked: 36,
+    beaten: Array.from({ length: 36 }, (_, i) => i),
+    up: { ...VETERAN.up, str: 120 },
+  },
+  stats: ACT2_STATS,
+};
+// уже в мире 1: Тень пройдена и комикс видел, открыты все боссы пустыни
+const ACT2_KID_W1 = {
+  ...ACT2_KID,
+  profile: { ...ACT2_KID.profile, rv: 4, act2Seen: 1, unlocked: 46, beaten: Array.from({ length: 37 }, (_, i) => i) },
+};
+const has = async (p, sel) => (await p.locator(sel).count()) > 0;
+/** Тикать мелкими шагами, пока не появится sel (не дольше ms). */
+async function until(p, sel, ms = 20000) {
+  for (let t = 0; t < ms && !(await has(p, sel)); t += 100) await tick(p, 100);
+  if (!(await has(p, sel))) throw new Error(`не дождался ${sel}`);
+}
+/** Верный (или неверный) ответ на слово из ACT2_WORDS: и кнопкой, и вписав слово. */
+async function act2Answer(p, right = true) {
+  if (await p.locator("#typer").isVisible()) {
+    const w = await p.evaluate((right) => {
+      const el = document.getElementById("word").cloneNode(true);
+      el.querySelectorAll(".trick").forEach((t) => t.remove());
+      return el.textContent.replace("?", right ? "о" : "а");
+    }, right);
+    await p.fill("#type-in", w);
+    await p.click("#type-go");
+    return;
+  }
+  const opts = await p.locator("#opts .opt span").allTextContents();
+  const i = opts.indexOf(right ? "о" : "а");
+  await p.click(`#opt${i < 0 ? 0 : i}`);
+}
+/** С главной в бой с боссом i кампании (окно знакомства). */
+async function act2Boss(p, i) {
+  if (await has(p, "#s-game:not([hidden])")) await p.click("#btn-quit");
+  await tick(p, 600);
+  await p.click(`#map .bcard[data-i='${i}']`);
+  await tick(p);
+}
+/** Режим ответа на главной: «Выбор буквы» или «Пишу сам». */
+async function setPlay(p, mode) {
+  if (await has(p, "#s-game:not([hidden])")) await p.click("#btn-quit");
+  await tick(p, 600);
+  await p.click(`label:has(input[name="play"][value="${mode}"])`);
+  await tick(p, 200);
+}
+/** Каждый босс мира 1 в окне знакомства — крупно (только окно). */
+async function act2Gallery(p) {
+  for (let i = 37; i <= 46; i++) {
+    await act2Boss(p, i);
+    await p.locator("#boss-over").screenshot({ path: path.join(outDir, `act2-boss-${i}.png`), animations: "disabled" });
+  }
+  await p.click("#btn-quit");
+  await tick(p, 600);
+}
+/** Тень → «Акт 1 пройден» → комикс → Верблюд; Караван и Самум пальцем, мышью и клавишей, в обоих режимах. */
+async function act2(p, shot, { expect }) {
+  await enter(p);
+  await tick(p, 1100);
+  await p.locator("#map-worlds").scrollIntoViewIfNeeded();
+  await shot("01-map-act1");
+  // Тень Короля: победа → «Акт 1 пройден» → комикс → Верблюд
+  await act2Boss(p, 36);
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  await act2Answer(p);
+  for (let t = 0; t < 40 && !(await has(p, "#btn-next")); t++) await tick(p, 100);
+  await tick(p, 1300);
+  await shot("02-act1-done");
+  await p.click("#btn-next");
+  await tick(p, 500);
+  await shot("03-act2-story");
+  for (let i = 0; i < 3; i++) {
+    await p.click("#btn-story-go");
+    await tick(p, 300);
+  }
+  await shot("03b-act2-story-last");
+  await p.click("#btn-story-go");
+  await tick(p, 500);
+  expect(await has(p, "#boss-over:not([hidden]) #btn-fight"), "после комикса не открылся первый босс Акта 2");
+  await shot("04-camel-intro");
+  // Караван: на первом слове едет (часы стоят), нажатие на слово — свисток
+  await p.click("#btn-fight");
+  await until(p, "#word.caravan");
+  await tick(p, 300);
+  expect(await has(p, "#rage-wrap.held"), "пока едет караван, часы не стоят");
+  await shot("05-caravan");
+  await p.click("#word");
+  await tick(p, 150);
+  expect(!(await has(p, "#word.caravan")), "свисток пальцем не остановил караван");
+  await shot("06-caravan-whistle");
+  await act2Answer(p);
+  await tick(p, 2500);
+  await act2Answer(p); // второе слово без каравана (та же подлянка не два слова подряд)
+  await until(p, "#word.caravan");
+  await tick(p, 200);
+  await p.keyboard.press("x");
+  await tick(p, 100);
+  expect(!(await has(p, "#word.caravan")), "свисток клавишей не остановил караван");
+  expect(!(await has(p, "#opts .okb, #opts .badb")), "клавиша свистка ушла в ответ");
+  // Самум: держать мышь на песке 0.7 с, держать клавишу, три нажатия
+  await act2Boss(p, 38);
+  await shot("07-scorpion-intro");
+  await p.click("#btn-fight");
+  await until(p, ".sandcover");
+  await tick(p, 400);
+  expect(await has(p, "#rage-wrap.held"), "под песком часы не стоят");
+  await shot("08-sand");
+  const box = await p.locator(".sandcover").boundingBox();
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await p.mouse.down();
+  await tick(p, 350);
+  await shot("09-sand-hold");
+  await tick(p, 450);
+  await p.mouse.up();
+  await tick(p, 100);
+  expect(!(await has(p, ".sandcover:not(.blown)")), "удержание не сдуло песок");
+  await shot("10-sand-blown");
+  await act2Answer(p);
+  await tick(p, 2500);
+  await act2Answer(p);
+  await until(p, ".sandcover");
+  await p.keyboard.down("1");
+  await tick(p, 800);
+  await p.keyboard.up("1");
+  await tick(p, 100);
+  expect(!(await has(p, ".sandcover:not(.blown)")), "удержание клавиши не сдуло песок");
+  expect(!(await has(p, "#opts .okb, #opts .badb")), "клавиша 1 под песком ушла в ответ");
+  await act2Answer(p);
+  await tick(p, 2500);
+  await act2Answer(p);
+  await until(p, ".sandcover");
+  for (let i = 0; i < 3; i++) {
+    await p.click(".sandcover");
+    await tick(p, 80);
+  }
+  expect(!(await has(p, ".sandcover:not(.blown)")), "три нажатия не сдули песок");
+  // «Пишу сам»: караван и песок над полем ввода
+  await setPlay(p, "type");
+  await act2Boss(p, 37);
+  await p.click("#btn-fight");
+  await until(p, "#word.caravan");
+  await tick(p, 300);
+  await shot("11-caravan-type");
+  await p.keyboard.press("к"); // свисток, и буква печатается в поле
+  await tick(p, 100);
+  expect(!(await has(p, "#word.caravan")), "в «Пишу сам» клавиша не свистнула");
+  await act2Boss(p, 38);
+  await p.click("#btn-fight");
+  await until(p, ".sandcover");
+  await tick(p, 300);
+  await shot("12-sand-type");
+  await setPlay(p, "pick");
+}
+/** Мир 1 открыт: Сфинкс (Экзамен, прощение, форма, победа) и все боссы мира крупно. */
+async function act2Sphinx(p, shot, { expect }) {
+  await enter(p);
+  await tick(p, 1100);
+  await shot("01-home");
+  await setPlay(p, "type");
+  await act2Boss(p, 46);
+  await shot("02-sphinx-intro");
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  await shot("03-sphinx-seals");
+  // третий вопрос — Экзамен: ошибка в «Пишу сам» прощается, дальше выбор из двух букв
+  for (let n = 0; n < 2; n++) {
+    await act2Answer(p);
+    await tick(p, 2500);
+  }
+  await act2Answer(p, false);
+  await tick(p, 300);
+  expect((await p.textContent("#feedback")).includes("Подумай ещё"), "ошибку на слове Экзамена не простили");
+  await shot("04-exam-forgive");
+  await tick(p, 1300);
+  expect(await p.locator("#opts").isVisible(), "после прощения нет выбора из двух букв");
+  await shot("05-exam-pick");
+  await act2Answer(p);
+  await tick(p, 900);
+  await shot("06-exam-seal");
+  await tick(p, 1600);
+  // дальше бой до второй формы и до победы
+  for (let n = 0; n < 40 && !(await has(p, "#boss-wrap.form2")); n++) {
+    await act2Answer(p);
+    await tick(p, 2600);
+  }
+  expect(await has(p, "#boss-wrap.form2"), "Сфинкс не превратился");
+  await tick(p, 1200);
+  await shot("07-sphinx-golden");
+  for (let n = 0; n < 40 && !(await has(p, "#boss-cv.shattered")); n++) {
+    await act2Answer(p);
+    for (let t = 0; t < 26 && !(await has(p, "#boss-cv.shattered")); t++) await tick(p, 100);
+  }
+  expect(await has(p, "#boss-cv.shattered"), "Сфинкс не побеждён");
+  await tick(p, 1300);
+  await shot("08-sphinx-victory");
+  await tick(p, 1000);
+  await shot("09-sphinx-chest");
+  await p.click("#btn-next");
+  await tick(p, 600);
+  await setPlay(p, "pick");
+  await act2Gallery(p);
+}
+/** Мир 1 на другом экране: карта, Караван, Самум, Сфинкс со свитком. */
+async function act2Glance(p, shot) {
+  await enter(p);
+  await tick(p, 1100);
+  await shot("01-home");
+  await p.locator("#map-worlds").scrollIntoViewIfNeeded();
+  await shot("02-map-desert");
+  await act2Boss(p, 37);
+  await shot("03-camel-intro");
+  await p.click("#btn-fight");
+  await until(p, "#word.caravan");
+  await tick(p, 300);
+  await shot("04-caravan");
+  await act2Boss(p, 38);
+  await p.click("#btn-fight");
+  await until(p, ".sandcover");
+  await tick(p, 400);
+  await shot("05-sand");
+  await act2Boss(p, 46);
+  await shot("06-sphinx-intro");
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  await shot("07-sphinx-fight");
+}
+
 const SCENARIOS = [
   {
     // учитель завёл ученика «Тест» с кодом ABC234, ученик открывает игру впервые
@@ -1190,6 +1454,25 @@ const SCENARIOS = [
       await tick(p, 1300);
       await shot("07-prick");
     },
+  },
+  // Акт 2: Тень → «Акт 1 пройден» → комикс → мир 1; Караван и Самум пальцем, мышью и клавиатурой, в обоих режимах
+  { name: "act2", kid: ACT2_KID, storage: ACT2_STORAGE, run: act2 },
+  // Сфинкс: Экзамен (печати, прощение в «Пишу сам»), Золотой Сфинкс, победа; все боссы мира 1 крупно
+  { name: "act2-sphinx", kid: ACT2_KID_W1, storage: ACT2_STORAGE, run: act2Sphinx },
+  // Акт 2 на маленьком телефоне и на большом экране: карта миров, Караван, Самум, Сфинкс
+  {
+    name: "act2-small",
+    kid: ACT2_KID_W1,
+    storage: ACT2_STORAGE,
+    viewport: { width: 360, height: 640 },
+    run: act2Glance,
+  },
+  {
+    name: "act2-desktop",
+    kid: ACT2_KID_W1,
+    storage: ACT2_STORAGE,
+    viewport: { width: 1440, height: 900 },
+    run: act2Glance,
   },
   // маленький телефон (iPhone SE и узкие Android): всё должно влезать по ширине
   { name: "small", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 360, height: 640 }, run: bigScreens },

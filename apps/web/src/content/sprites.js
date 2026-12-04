@@ -1,4 +1,6 @@
-// Пиксельные спрайты боссов и предметов: строки символов + палитры.
+// Пиксельные спрайты боссов и предметов: строки символов + палитры. Спрайты миров Акта 2 лежат в
+// content/worlds/w*-art.js и добавляются сюда в конце файла.
+import { WORLDS } from "./worlds/index.js";
 
 export const SPR = {
   angelika: `
@@ -1226,3 +1228,8 @@ export const BLINK = {
   olesya2: { E: "W" },
   cyber2: { R: "D", C: "M" },
 };
+for (const w of WORLDS) {
+  Object.assign(SPR, w.art.SPR);
+  Object.assign(PALS, w.art.PALS);
+  Object.assign(BLINK, w.art.BLINK);
+}

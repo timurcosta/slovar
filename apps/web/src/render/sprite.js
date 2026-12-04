@@ -37,7 +37,8 @@ export const drawBoss = (cv, b, sil, blink, angry) => {
   drawSprite(cv, SPR[b.spr], pal, sil);
   // ширина босса в долях ширины холста героя (42 px): пиксель босса в BOSS_PX раз крупнее пикселя героя,
   // высокие спрайты чуть мельче — так все боссы одного масштаба и всегда крупнее героя
-  cv.style.setProperty("--bk", (bossPx(cv) * cv.width) / 42);
+  // b.scale — босс мира крупнее остальных
+  cv.style.setProperty("--bk", (bossPx(cv) * cv.width * (b.scale || 1)) / 42);
 };
 export const BOSS_PX = 2.2;
 /** Во сколько раз пиксель босса крупнее пикселя героя (после drawBoss). */

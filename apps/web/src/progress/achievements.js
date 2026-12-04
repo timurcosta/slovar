@@ -1,6 +1,6 @@
 // Достижения: условия, награды, проверка.
 import { ITEM, ITEMS } from "../content/items.js";
-import { BOSSES, bossIdx } from "../content/bosses.js";
+import { SHADOW, bossIdx } from "../content/bosses.js";
 import { learnedCount } from "../state/stats.ts";
 import { P, save } from "../state/profile.ts";
 import { levelOf } from "./levels.ts";
@@ -13,7 +13,21 @@ export const ACH = [
   { id: "first", n: "Первая победа", d: "Победи любого босса", c: () => P.tot.bosses >= 1, r: 30 },
   { id: "b5", n: "Охотник", d: "Пройди 5 боссов кампании", c: () => P.beaten.length >= 5, r: 60 },
   { id: "b10", n: "Гроза монстров", d: "Пройди 10 боссов кампании", c: () => P.beaten.length >= 10, r: 100 },
-  { id: "b16", n: "Спаситель словаря", d: "Пройди всю кампанию", c: () => P.beaten.length >= BOSSES.length, r: 300 },
+  // «всю кампанию» — это Акт 1 до Тени Короля: с Актом 2 кампания стала длиннее, а кто получил — у того и останется
+  {
+    id: "b16",
+    n: "Спаситель словаря",
+    d: "Пройди Акт 1: победи Тень Короля",
+    c: () => P.beaten.includes(SHADOW),
+    r: 300,
+  },
+  {
+    id: "w1",
+    n: "Покоритель пустыни",
+    d: "Победи Сфинкса Загадкина и забери Песчаное перо",
+    c: () => P.beaten.includes(bossIdx("Сфинкс Загадкин")),
+    r: 300,
+  },
   { id: "c100", n: "Сотня", d: "100 правильных ответов", c: () => P.tot.correct >= 100, r: 50 },
   { id: "c500", n: "Пятисотка", d: "500 правильных ответов", c: () => P.tot.correct >= 500, r: 120 },
   { id: "c1000", n: "Тысячник", d: "1000 правильных ответов", c: () => P.tot.correct >= 1000, r: 250 },

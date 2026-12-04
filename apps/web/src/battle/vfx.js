@@ -1389,3 +1389,9 @@ export function boomAt(at, big = true) {
   ensure();
   explosion(...P(...at), big);
 }
+
+/**
+ * Кисти движка для атак из своих модулей (battle/attacks/*.js): P — CSS px арены → пиксели эффекта, add(life, step,
+ * delay, done) — эффект на кадрах, px/disc/line/ring — рисование, burst — облако частиц, flash — вспышка.
+ */
+export const kit = { ensure, P, add, px, disc, line, ring, flash, sparks, rnd, lerp, burst: burstParticles };

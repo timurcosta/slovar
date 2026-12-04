@@ -1,0 +1,6 @@
+// Все подлянки Акта 2: каждая регистрирует себя в реестре (registry.js). Новая подлянка — новый модуль
+// и одна строка здесь; round.js править не нужно.
+import "./caravan.js";
+import "./sandstorm.js";
+
+export { TRICKS, clearLive, liveBlocks, liveKey, liveKeyUp, startTrick } from "./registry.js";

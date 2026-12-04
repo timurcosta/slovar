@@ -1,0 +1,26 @@
+/* Караван слогов: слоги едут справа налево на верблюжатах */
+.word.caravan {
+  cursor: pointer;
+  overflow-x: clip; /* слоги въезжают из-за правого края, страница не прокручивается вбок */
+  touch-action: manipulation;
+}
+.word .syl {
+  position: relative;
+  display: inline-block;
+  white-space: pre;
+  transition: none;
+}
+.word .syl .calf {
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  width: 30px;
+  height: auto;
+  margin-left: -15px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.word .syl.came .calf {
+  opacity: 0;
+  transition: opacity 0.25s;
+}

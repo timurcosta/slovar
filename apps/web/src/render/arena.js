@@ -2,6 +2,7 @@
 // небо полосами, одна-две приметы темы наверху и по краям (там, где нет бойцов) и полоса земли, на которой стоят
 // бойцы. fr — кадр анимации героя: мерцают звёзды, падает снег, поднимаются пузыри и искры.
 import { rng } from "../lib/random.js";
+import { WORLDS } from "../content/worlds/index.js";
 
 let x = null,
   W = 0,
@@ -213,6 +214,11 @@ const THEMES = {
     R("#7a1a2e", 0, G + 1, W, 1); // ковёр
   },
 };
+
+// темы миров Акта 2 рисуются в своих модулях (content/worlds/w*.js) теми же кистями
+for (const w of WORLDS)
+  for (const [k, fn] of Object.entries(w.themes || {}))
+    THEMES[k] = (fr) => fn({ R, sky, disc, stars, ground, chalk, rng, W, H, G }, fr);
 
 /** Нарисовать тему theme на холсте cv размером w×h пикселей (пиксель = пиксель героя), кадр fr. */
 export function drawArena(cv, theme, w, h, fr = 0) {

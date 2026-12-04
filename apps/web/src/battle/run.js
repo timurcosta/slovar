@@ -3,7 +3,19 @@ import { $, TOUCH, esc } from "../lib/dom.js";
 import { plural } from "../lib/text.js";
 import { pick } from "../lib/random.js";
 import { ITEM, ITEMS, RARITY, showcaseEquip } from "../content/items.js";
-import { AB, BOSSES, FORMS, LORE, WIN_LORE, defeatedWord, towerBoss } from "../content/bosses.js";
+import {
+  AB,
+  BOSSES,
+  FORMS,
+  LORE,
+  SHADOW,
+  WIN_LORE,
+  bossTag,
+  defeatedWord,
+  hpFloor,
+  towerBoss,
+  worldOf,
+} from "../content/bosses.js";
 import { arenaOf } from "../content/arenas.js";
 import { PALS, SPR } from "../content/sprites.js";
 import { shownDmg } from "../content/rules.ts";
@@ -30,6 +42,8 @@ import { show } from "../ui/screens.js";
 import { confetti } from "../ui/confetti.js";
 import { heroCard, home } from "../ui/screens/home.js";
 import { pokeGate } from "../ui/screens/homework.js";
+import { showAct2Story } from "../ui/screens/intro.js";
+import { chal } from "./challenges/index.js";
 import { monsters } from "../progress/taskrules.ts";
 import { taskDown } from "./task.js";
 import * as journal from "../progress/history.ts";
@@ -142,6 +156,12 @@ export function startCustom(b) {
 }
 export function startCampaign(idx) {
   if (homeworkStop()) return;
+  // в Акт 2 впервые (в том числе те, кто прошёл Тень до его появления): сначала комикс
+  if (idx > SHADOW && !P.act2Seen) {
+    stopGame();
+    showAct2Story(() => startCampaign(idx));
+    return;
+  }
   newRun("campaign");
   G.bossIdx = idx;
   startBoss(BOSSES[idx]);
@@ -200,6 +220,18 @@ export function openChest(chest, tier, rewardHTML) {
     else sfx.coin();
   }, 900);
 }
+/**
+ * Вещь мира за первую победу над боссом мира (w.prize — id из content/items.js). Пока миры её не задают — только
+ * сундук 3. Хук для магазина/«развития»: вещь кладётся в сундук вместо случайной.
+ */
+function worldPrize(w, chest) {
+  const it = w && w.prize && ITEM[w.prize];
+  if (!it || P.owned[it.id]) return;
+  P.owned[it.id] = 1;
+  G.items.push(it.name);
+  chest.item = it;
+  save();
+}
 /** Строка о бонусах снаряжения за этого босса: чтобы «+25% монет» было видно, а не только написано. */
 function bonusHTML() {
   const c = G.coinsBonus - G.bonus0.c,
@@ -219,8 +251,11 @@ function bonusHTML() {
 }
 export function startBoss(b) {
   clearRound();
+  chal(G, "stop"); // вызовы прошлого босса (свиток Экзамена) уходят
   b = applyDiff(b);
   const g = gear();
+  // Акт 2: пол жизней по урону героя — сильный герой не убивает босса за 4–5 ответов (награда от этого не растёт)
+  if (G.kind === "campaign" && !G.sandbox && b.floorK) b = { ...b, hp: hpFloor(b, g.dmg) };
   G.boss = b;
   G.scene = arenaOf(b, G.kind);
   G.forms = b.forms || FORMS[b.name] || [];
@@ -228,6 +263,10 @@ export function startBoss(b) {
   G.final = G.forms.length > 0 && b.pool === "b"; // у финальных боссов своя музыка
   G.hp = b.hp0 ?? b.hp;
   G.hpLag = 0;
+  G.lastTricks = [];
+  G.hold = 0;
+  G.exam = null;
+  chal(G, "start");
   G.queue = wordQueue(b);
   G.shieldLeft = g.shield;
   G.armorLeft = b.ab.includes("armor") ? 2 : 0;
@@ -254,6 +293,7 @@ export function startBoss(b) {
   $("boss-wrap").classList.remove("angry");
   bossCv.className = "";
   $("boss-wrap").style.filter = b.filter || "";
+  $("boss-wrap").dataset.fx = b.fx || "";
   $("boss-wrap").classList.remove("enraged", "form2");
   drawBoss(bossCv, b);
   growBossStart(); // супер-лай кибер-набора (battle/growth.js)
@@ -267,7 +307,7 @@ export function startBoss(b) {
         ? "ТРЕНИРОВКА"
         : G.kind === "task"
           ? "ЗАДАНИЕ"
-          : `${b.idx + 1}/${BOSSES.length}`;
+          : bossTag(b);
   $("boss-abil").innerHTML = abilChips(b.ab);
   renderCharge();
   $("word").innerHTML = "";
@@ -329,14 +369,16 @@ export function bossDown() {
   P.tot.bosses++;
   const flawless = G.bossMistakes === 0;
   if (flawless) P.tot.flawless++;
-  let unlockedNew = false;
+  let unlockedNew = false,
+    firstWin = false;
   if (settings.words === "b" && G.kind !== "training") P.tot.hardWins = (P.tot.hardWins || 0) + 1;
   if (G.hearts === 1) P.tot.clutch = (P.tot.clutch || 0) + 1;
   if (G.kind === "training") {
     if (b.training === "err") P.tot.errRuns = (P.tot.errRuns || 0) + 1;
     else P.tot.newRuns = (P.tot.newRuns || 0) + 1;
   } else if (G.kind === "campaign") {
-    if (!P.beaten.includes(b.idx)) {
+    firstWin = !P.beaten.includes(b.idx);
+    if (firstWin) {
       // первая победа: яйцо (PET_EGGS) и вещи, которые этот босс открывает вместо этажа башни
       const shut = ITEMS.filter((i) => itemLocked(i));
       P.beaten.push(b.idx);
@@ -374,14 +416,19 @@ export function bossDown() {
   vfx.shatter(bossCv, rel(bossCv), $("boss-wrap").style.filter);
   victoryFx();
   bossCv.className = "shattered";
+  chal(G, "stop");
   $("boss-charge").hidden = true;
-  sfx.fanfare(G.kind === "campaign" && b.idx === BOSSES.length - 1);
+  const lastCampaign = G.kind === "campaign" && !!b.final; // финал Акта 2 (Император)
+  sfx.fanfare(lastCampaign || (G.kind === "campaign" && (b.idx === SHADOW || b.boss)));
   duckMusic(2600);
   G.score += 50;
   const bossCoins = addCoins(Math.round((G.kind === "tower" ? 30 + b.floor * 9 : 30 + b.lvl * 9) * diffMul()));
   addXP(Math.round((G.kind === "tower" ? 30 + b.floor * 4 : 30 + b.lvl * 5) * diffMul()));
-  const tier = G.kind === "tower" ? (b.floor % 5 === 0 ? 3 : 1) : unlockedNew ? 2 : 1;
+  // первая победа над боссом мира — большой сундук и вещь мира (если мир её задал)
+  const worldWin = G.kind === "campaign" && b.boss && firstWin;
+  const tier = G.kind === "tower" ? (b.floor % 5 === 0 ? 3 : 1) : worldWin ? 3 : unlockedNew ? 2 : 1;
   const chest = grantChest(tier, null);
+  if (worldWin) worldPrize(worldOf(b), chest);
   // Воришка побеждён: всё украденное возвращается
   const back = G.stolen ? addCoins(G.stolen, false) : 0;
   G.stolen = 0;
@@ -390,7 +437,6 @@ export function bossDown() {
   if (G.hearts < g.maxH) G.hearts++;
   checkAch();
   renderHUD();
-  const lastCampaign = G.kind === "campaign" && b.idx === BOSSES.length - 1;
   if (G.kind === "training") {
     later(() => {
       const ov = $("boss-over");
@@ -436,18 +482,30 @@ export function bossDown() {
     const cheer = `<div class="victory"><b>ПОБЕДА!</b><span>${P.name ? esc(P.name) + ", " + praise : praise.charAt(0).toUpperCase() + praise.slice(1)}</span></div>`;
     confetti(lastCampaign ? 260 : 150, lastCampaign ? 3600 : 2600);
     if (lastCampaign) {
-      ov.innerHTML = `${cheer}<p>${esc(b.name)} ${defeatedWord(b)}!</p>${WIN_LORE[b.name] ? `<p class="lore">${loreText(WIN_LORE[b.name])}</p>` : ""}${chestBox}<p><b>Кампания пройдена!</b> Дальше ждёт Башня.</p>`;
+      // финал Акта 2: перо, сундук и яйцо видно, пока ребёнок сам не нажмёт «Дальше»
+      ov.innerHTML = `${cheer}<p>${esc(b.name)} ${defeatedWord(b)}!</p>${WIN_LORE[b.name] ? `<p class="lore">${loreText(WIN_LORE[b.name])}</p>` : ""}${chestBox}<p><b>Акт 2 пройден!</b> Дальше ждёт Башня.</p>
+        <button class="btn primary" id="btn-next">Дальше</button>`;
       openChest(chest, tier, reward);
-      later(() => endGame(true), 2200);
+      paintEggDrop(ov, G.newEggs);
+      G.newEggs = null;
+      $("btn-next").onclick = () => endGame(true);
+      $("btn-next").focus();
       return;
     }
     const nb = G.kind === "tower" ? null : BOSSES[b.idx + 1];
+    const act1 = G.kind === "campaign" && b.idx === SHADOW;
+    const nextLine =
+      G.kind === "tower"
+        ? `Следующий этаж: ${b.floor + 1}`
+        : nb
+          ? `${act1 ? '<b class="actdone">Акт 1 пройден!</b><br>Новая земля: ' : unlockedNew ? "Открыт новый босс: " : "Следующий босс: "}<b>${esc(nb.name)}</b>`
+          : "Ты прошёл все открытые земли! Новый мир уже в пути.";
     const gift = G.gotGift;
     G.gotGift = false;
     ov.innerHTML = `${cheer}<p>${esc(b.name)} ${defeatedWord(b)}!</p>${G.kind !== "tower" && WIN_LORE[b.name] ? `<p class="lore">${loreText(WIN_LORE[b.name])}</p>` : ""}
       ${gift ? `<div class="gifts"><canvas id="gift-lep"></canvas><canvas id="gift-hat"></canvas></div><p class="reward">Подарки от Ралины: лепёшка с каймаком (+1 сердце навсегда) и татарский национальный костюм с тюбетейкой, уже на тебе!</p>${reward}${chest.item ? `<button class="link" id="btn-equip-new">Надеть ${esc(chest.item.name)}</button>` : ""}` : chestBox}
-      <p>${G.kind === "tower" ? `Следующий этаж: ${b.floor + 1}` : `${unlockedNew ? "Открыт новый босс" : "Следующий босс"}: <b>${esc(nb.name)}</b>`}</p>
-      <button class="btn primary" id="btn-next">Дальше</button>`;
+      <p>${nextLine}</p>
+      <button class="btn primary" id="btn-next">${nb || G.kind === "tower" ? "Дальше" : "На главную"}</button>`;
     paintEggDrop(ov, G.newEggs); // выпало яйцо (ui/screens/eggs.js)
     G.newEggs = null;
     if (gift) {
@@ -475,6 +533,13 @@ export function bossDown() {
       };
     $("btn-next").onclick = () => {
       if (homeworkStop()) return;
+      if (G.kind !== "tower" && !nb) return home();
+      if (act1 && !P.act2Seen) {
+        // Тень повержена впервые: комикс Акта 2, потом сразу первый босс мира 1
+        stopGame();
+        showAct2Story(() => startCampaign(SHADOW + 1));
+        return;
+      }
       if (G.kind === "tower") {
         G.floor++;
         startBoss(towerBoss(G.floor));
@@ -495,7 +560,7 @@ export function endGame(won) {
   const tower = G.kind === "tower";
   const task = G.kind === "task";
   $("end-title").textContent = won
-    ? "Кампания пройдена!"
+    ? "Акт 2 пройден!"
     : tower
       ? `Башня: этаж ${G.floor}`
       : task
@@ -504,7 +569,7 @@ export function endGame(won) {
           : "Монстры ещё ждут"
         : "Босс оказался сильнее";
   let sub = won
-    ? "Словарь спасён! Теперь попробуй Башню."
+    ? "Чернильница запечатана! Новые ошибки больше не рождаются… Но кто это стучит в дверь Башни?"
     : task
       ? `Монстры запомнили свои сердечки, побеждено ${monsters(G.task, P.tasks?.[G.task.id]).beaten} из ${monsters(G.task, P.tasks?.[G.task.id]).total}. Отдохни и возвращайся!`
       : "Монеты и опыт сохранились. Загляни в магазин и попробуй ещё раз.";
@@ -534,6 +599,7 @@ export function endGame(won) {
 }
 export function stopGame(drop = true) {
   document.body.classList.remove("kb");
+  chal(G, "stop");
   stopMusic();
   finishLog(false);
   if (G) {

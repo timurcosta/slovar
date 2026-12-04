@@ -3,7 +3,7 @@
 // Открыть: кнопка DEV в углу или адрес с #dev. Песочница после выхода из боя возвращает профиль как был.
 import "./dev.css";
 import { $, esc } from "../lib/dom.js";
-import { AB, BOSSES, TOWER_FILTER } from "../content/bosses.js";
+import { AB, BOSSES, TOWER_FILTER, worldOf } from "../content/bosses.js";
 import { ITEMS, SLOTS } from "../content/items.js";
 import { drawHero } from "../render/hero.js";
 import { drawBoss } from "../render/sprite.js";
@@ -56,7 +56,7 @@ bar.className = "dev-bar";
 bar.hidden = true;
 bar.innerHTML = `
   <button data-a="ok">Верно</button><button data-a="crit">Крит</button><button data-a="bad">Ошибка</button>
-  <button data-a="pet">Питомец</button><button data-a="rage">Ярость</button><button data-a="charge">Заряд</button><button data-a="kill">Добить</button>
+  <button data-a="pet">Питомец</button><button data-a="rage">Ярость</button><button data-a="charge">Заряд</button><button data-a="trick">Подлянка</button><button data-a="kill">Добить</button>
   <label><input type="checkbox" data-a="god" checked> Бессмертие</label>`;
 document.body.appendChild(bar);
 
@@ -96,11 +96,12 @@ function bossesTab(body) {
     </div>
     <p class="note">Нажми на босса, чтобы начать с ним бой со всеми его способностями.</p>
     <div class="dev-grid">${BOSSES.map(
-      (
-        b,
-        i,
-      ) => `<button class="dev-card" data-boss="${i}"><canvas class="bob" data-b="${i}"></canvas><b>${i + 1}. ${esc(b.name)}</b>
-        <small>${b.ab.map((a) => AB[a].n).join(", ") || "без способностей"} · ${b.hp} жизней</small></button>`,
+      (b, i) =>
+        (i === 0 || BOSSES[i - 1].world !== b.world
+          ? `<h3 class="dev-h">${b.world ? `Мир ${b.world}: ${esc(worldOf(b).name)}` : "Акт 1"}</h3>`
+          : "") +
+        `<button class="dev-card" data-boss="${i}"><canvas class="bob" data-b="${i}"></canvas><b>${i + 1}. ${esc(b.name)}</b>
+        <small>${b.ab.map((a) => AB[a].n).join(", ") || "без способностей"} · ${b.hp} жизней${b.budget ? ` · ${b.budget} подлянка на слово` : ""}</small></button>`,
     ).join("")}</div>`;
   $("dev-angry").onchange = (e) => (angry = e.target.checked);
   $("dev-tower").onchange = (e) => {
@@ -212,6 +213,11 @@ bar.addEventListener("click", (e) => {
   if (a === "rage") {
     G.hp = Math.ceil(G.boss.hp * 0.25);
     renderHUD();
+  }
+  if (a === "trick") {
+    // со следующего слова подлянка срабатывает наверняка: бюджет 1 и «прошлой» подлянки нет
+    G.boss.budget = G.boss.budget || 1;
+    G.lastTricks = [];
   }
   if (a === "charge") {
     G.charge = 4; // супер-удар со следующего слова (у босса с «Супер-ударом» видна шкала)

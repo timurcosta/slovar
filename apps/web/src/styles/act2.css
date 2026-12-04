@@ -1,0 +1,110 @@
+/* ---------- Акт 2: карта по мирам, честные часы, особые боссы. Подлянки и вызовы — в своих css рядом с модулями. ---------- */
+
+/* вкладки над картой боссов: Акт 1 и миры */
+.worlds {
+  display: flex;
+  gap: 6px;
+  margin: 2px 0 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.worlds::-webkit-scrollbar {
+  display: none;
+}
+.wtab {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wtab b {
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.wtab small {
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  color: var(--ink-soft);
+}
+.wtab.on {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 3px 3px 0 var(--gold);
+}
+.wtab.on small {
+  color: var(--gold-l);
+}
+.wtab.done:not(.on) small {
+  color: var(--ok);
+}
+.wtab.locked {
+  cursor: default;
+  border-style: dashed;
+  color: var(--ink-soft);
+  background: var(--paper);
+}
+.wtab:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+/* босс мира на карте: золотая рамка */
+.bcard.wboss:not(.locked) {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 2px var(--gold-l);
+}
+.bcard.wboss.next {
+  box-shadow:
+    inset 0 0 0 2px var(--gold-l),
+    3px 3px 0 var(--pen);
+}
+
+/* честные часы: пока висит подлянка Акта 2, полоска атаки стоит */
+#rage-wrap.held #rage-label {
+  color: #2a5bd6;
+}
+#rage-wrap.held .bar.rage i {
+  background: repeating-linear-gradient(-45deg, #8fa4e8 0 6px, #c9d6ff 6px 12px);
+}
+
+/* Мираж Миражкин дрожит, как воздух над песком */
+#boss-wrap[data-fx="mirage"]:not(.angry, .enraged, .morphing) {
+  animation: mirage 1.6s ease-in-out infinite;
+}
+@keyframes mirage {
+  0%,
+  100% {
+    transform: skewX(0) scaleY(1);
+    opacity: 1;
+  }
+  30% {
+    transform: skewX(4deg) scaleY(1.03);
+    opacity: 0.8;
+  }
+  60% {
+    transform: skewX(-3deg) scaleY(0.98);
+    opacity: 0.92;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #boss-wrap[data-fx="mirage"] {
+    animation: none;
+  }
+}
+
+/* экран «Акт 1 пройден» */
+.actdone {
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--pen);
+}

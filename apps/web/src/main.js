@@ -1,5 +1,6 @@
 // Точка входа: стили, подключение всех модулей, общие кнопки и запуск игры.
 import "./styles/main.css";
+import "./styles/act2.css";
 import "./lib/dom.js";
 import "./lib/date.js";
 import "./lib/text.js";
@@ -68,7 +69,7 @@ import { sfx } from "./audio/sfx.js";
 import { TRACK_ORDER, battleTrack, pauseMusic, resumeMusic } from "./audio/music.js";
 import { silentEl, unlockAudio } from "./audio/context.js";
 import { G, startCampaign, startTower, startTraining, stopGame } from "./battle/run.js";
-import { answer, trickKey, typed, wordPress } from "./battle/round.js";
+import { answer, trickKey, trickKeyUp, typed, wordPress } from "./battle/round.js";
 import { startTask } from "./battle/task.js";
 import { toast } from "./ui/toast.js";
 import { show } from "./ui/screens.js";
@@ -216,6 +217,10 @@ document.addEventListener("keydown", (e) => {
   if (G.type) return;
   if (e.key === "1" || e.key === "ArrowLeft") answer(0);
   if (e.key === "2" || e.key === "ArrowRight") answer(1);
+});
+// отпустил клавишу: подлянки, которые держат (Самум)
+document.addEventListener("keyup", (e) => {
+  if (!$("s-game").hidden && G && $("boss-over").hidden && trickKeyUp(e)) e.preventDefault();
 });
 syncJoinButtons();
 setOnRemote(() => {

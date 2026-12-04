@@ -1,6 +1,7 @@
 // История для нового героя (имя задаёт учитель при заведении ученика).
 import { $, esc, replay } from "../../lib/dom.js";
 import { BOSSES } from "../../content/bosses.js";
+import { ACT2_STORY } from "../../content/worlds/index.js";
 import { drawHero } from "../../render/hero.js";
 import { drawBoss } from "../../render/sprite.js";
 import { P, save } from "../../state/profile.ts";
@@ -27,9 +28,11 @@ const FRAMES = [
   },
   { hero: true, text: "Собери страницы Словаря и дойди до замка Короля. Вперёд, {name}!" },
 ];
-let frame = 0;
+let frame = 0,
+  frames = FRAMES,
+  after = null;
 function paintFrame() {
-  const f = FRAMES[frame],
+  const f = frames[frame],
     nm = esc(P.name || "герой");
   const cast = f.hero ? [[P.name || "Ты"]] : f.cast;
   $("story-cast").innerHTML = cast.map(([t], i) => `<figure><canvas id="sc${i}"></canvas>${esc(t)}</figure>`).join("");
@@ -42,25 +45,48 @@ function paintFrame() {
       ),
     );
   $("story-text").innerHTML = `<p>${f.text.replace(/\{name\}/g, nm)}</p>`;
-  $("story-dots").innerHTML = FRAMES.map((_, i) => `<i class="${i === frame ? "on" : ""}"></i>`).join("");
-  $("btn-story-go").textContent = frame < FRAMES.length - 1 ? "Дальше" : "В поход!";
+  $("story-dots").innerHTML = frames.map((_, i) => `<i class="${i === frame ? "on" : ""}"></i>`).join("");
+  $("btn-story-go").textContent = frame < frames.length - 1 ? "Дальше" : "В поход!";
   replay($("story-cast"), "framein");
 }
 export function showStory() {
+  frames = FRAMES;
+  after = null;
   frame = 0;
+  $("s-story").querySelector("h1").textContent = "История";
   paintFrame();
   P.storySeen = 1;
   save();
   show("s-story");
 }
-$("btn-story").onclick = showStory;
-$("btn-story-go").onclick = () => {
-  if (frame < FRAMES.length - 1) {
-    frame++;
-    sfx.block();
-    paintFrame();
-    return;
-  }
-  renderHome();
-  show("s-home");
-};
+/** Комикс начала Акта 2 (после Тени Короля): then — что дальше (первый бой мира 1), иначе главная. */
+export function showAct2Story(then) {
+  frames = ACT2_STORY;
+  after = then || null;
+  frame = 0;
+  $("s-story").querySelector("h1").textContent = "Акт 2: За краем Словаря";
+  paintFrame();
+  P.act2Seen = 1;
+  save();
+  show("s-story");
+}
+// без разметки (модульные тесты грузят модули без страницы) кнопок нет
+if ($("btn-story")) {
+  $("btn-story").onclick = () => showStory();
+  $("btn-story-go").onclick = () => {
+    if (frame < frames.length - 1) {
+      frame++;
+      sfx.block();
+      paintFrame();
+      return;
+    }
+    if (after) {
+      const fn = after;
+      after = null;
+      fn();
+      return;
+    }
+    renderHome();
+    show("s-home");
+  };
+}

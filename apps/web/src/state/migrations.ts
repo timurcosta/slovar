@@ -16,8 +16,51 @@ const items = ITEMS as ItemInfo[];
 const itemById = ITEM as Record<string, ItemInfo | undefined>;
 const defaultEquip = DEFAULT_EQUIP as Equip;
 const bossNames = (BOSSES as unknown as { name: string }[]).map((b) => b.name);
-/** Версия порядка боссов в кампании. */
-const RV = 3;
+/**
+ * Версия порядка боссов в кампании. rv 4 (декабрь 2026): после Тени Короля добавлен Акт 2 — индексы не сдвинулись,
+ * но у прошедших Тень `unlocked` стоял на ней (следующего босса не было) и поднимается к первому боссу Акта 2.
+ */
+const RV = 4;
+/** Кампания rv 3 (37 боссов, Акт 1 до Тени Короля). */
+const CAMPAIGN_V3 = [
+  "Репетитор Ралина",
+  "Клякса",
+  "Слизняк Опечатка",
+  "Двойка",
+  "Ластик Стиратель",
+  "Мышь Путаница",
+  "Кактус Колючка",
+  "Кракозябра",
+  "Робот Проверятор",
+  "Тыква Тыквус",
+  "Пчела Жужа",
+  "Паук Каракуль",
+  "Осьминог Чернильный",
+  "Медуза Пузырь",
+  "Пришелец Зырк",
+  "Снеговик Запятушка",
+  "Скелет Безударный",
+  "Призрак Пропуска",
+  "Ангел Ангелика",
+  "Гоблин Безграмотный",
+  "Хамелеон Подменыш",
+  "Мумия Задачник",
+  "Циклоп Зоркий",
+  "Капитан Клякс",
+  "Тарелка Похититель",
+  "Олеся Отличница",
+  "Злой Учебник",
+  "Зомби Списун",
+  "Ниндзя Невидимка",
+  "Кибер-Акула",
+  "Маг Безграмот",
+  "Кибер-Двоечник",
+  "Мех Диктант",
+  "Лава-Голем",
+  "Словарный дракон",
+  "Король Ошибок",
+  "Тень Короля",
+];
 /** Кампания rv 2 (28 боссов, до 16.10.2026). Имена нынешние: «Олеся Зоркая» стала «Олеся Отличница». */
 const CAMPAIGN_V2 = [
   "Репетитор Ралина",
@@ -130,12 +173,13 @@ export function migrateProfile(stored: Partial<Profile> | null, legacyHero?: { x
   const rv = st.rv || 0;
   if (!Object.keys(st).length || rv >= RV) P.rv = RV;
   else {
-    const old = rv >= 2 ? CAMPAIGN_V2 : rv === 1 ? CAMPAIGN_V1 : CAMPAIGN_V0;
+    const old = rv >= 3 ? CAMPAIGN_V3 : rv === 2 ? CAMPAIGN_V2 : rv === 1 ? CAMPAIGN_V1 : CAMPAIGN_V0;
     const idx = (n: string) => bossNames.indexOf(n);
     P.beaten = (P.beaten || []).map((i) => idx(old[i])).filter((i) => i >= 0);
     const u = idx(old[Math.min(P.unlocked || 0, old.length - 1)]);
     P.unlocked = u >= 0 ? u : P.unlocked || 0;
-    // за последним побеждённым открыт следующий (Тень Короля за Королём); вставленные раньше — уже открыты
+    // за последним побеждённым открыт следующий (Тень Короля за Королём, первый босс Акта 2 за Тенью);
+    // вставленные раньше — уже открыты
     if (P.beaten.length) P.unlocked = Math.max(P.unlocked, Math.max(...P.beaten) + 1);
     P.rv = RV;
   }
@@ -154,6 +198,9 @@ export function migrateProfile(stored: Partial<Profile> | null, legacyHero?: { x
     P.xpv = 2;
   }
 
+  // за последним побеждённым всегда открыт следующий. Когда в конец кампании добавляется мир, у прошедших
+  // прежнего последнего босса unlocked стоял на нём (дальше никого не было) — теперь откроется новый без новой rv
+  if (P.beaten && P.beaten.length) P.unlocked = Math.max(P.unlocked || 0, Math.max(...P.beaten) + 1);
   P.unlocked = Math.min(P.unlocked || 0, bossNames.length - 1);
   // журнал боёв и итоги дней (октябрь 2026): у старых сохранений их нет, битые заменяются пустыми
   if (!Array.isArray(P.hist)) P.hist = [];

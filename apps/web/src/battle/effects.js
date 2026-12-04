@@ -11,6 +11,7 @@ import { G } from "./run.js";
 import { heroFrame } from "../ui/animation.js";
 import { duckMusic } from "../audio/music.js";
 import * as vfx from "./vfx.js";
+import { ATTACKS } from "./attacks/registry.js";
 import * as swordSlash from "../vendor/pixelfx/fx/melee/sword-slash.js";
 import * as doubleSlash from "../vendor/pixelfx/fx/melee/double-slash.js";
 import * as spinSlash from "../vendor/pixelfx/fx/melee/spin-slash.js";
@@ -492,7 +493,7 @@ function hitFx(k, to, c, t, pal) {
   if (pal === "blot" || pal === "octopus") vfx.pfx(splash, floor, { from: 0.3, until: 0.9, palette: INK, delay: t });
   if (pal === "slime") vfx.pfx(acidSplash, floor, { from: 0.32, until: 0.9, palette: vfx.shades(col), delay: t });
   if (pal === "shark") vfx.pfx(splash, floor, { from: 0.3, until: 0.9, delay: t });
-  if (SIG[pal]) return; // у фирменных атак своё попадание
+  if (SIG[pal] || ATTACKS[k]) return; // у фирменных атак и атак из battle/attacks своё попадание
   if (k === "zap")
     vfx.pfx(zapHit, to, { anchor: [0, -7], flip: true, palette: vfx.shades(col), until: 0.45, delay: t - 60 });
   else if (k === "snow") vfx.pfx(snowflakeBurst, to, { anchor: [0, -48], from: 0.1, until: 0.7, delay: t - 50 });
@@ -554,10 +555,15 @@ export function bossAttack(outcome = "hit") {
     outcome === "block" ? [h.x + h.w * 0.92, body[1]] : outcome === "dodge" ? [h.x + h.w * 0.2, h.y + h.h * 0.9] : body;
   const cast = () => replay(bossCv, "cast");
   let t;
-  const sig = !G.boss.atk && SIG[G.boss.pal];
+  const sig = !G.boss.atk && SIG[G.boss.pal],
+    ext = ATTACKS[atk.k];
   if (sig) {
     cast();
     t = sig({ mouth, to, c, outcome });
+  } else if (ext) {
+    // атаки миров Акта 2 (battle/attacks/*.js)
+    cast();
+    t = ext({ mouth, to, c, n, atk, outcome, feet: heroFeet() });
   } else
     switch (atk.k) {
       case "splat":

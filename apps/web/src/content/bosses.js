@@ -1,7 +1,8 @@
 // Боссы: способности, реплики, кампания, лор и генератор этажей башни. Только данные и чистые функции.
 import { pick, shuffle } from "../lib/random.js";
+import { WORLDS } from "./worlds/index.js";
 
-export const defeatedWord = (b) => (b.f ? "повержена" : "повержен");
+export const defeatedWord = (b) => (b.pl ? "повержены" : b.f ? "повержена" : "повержен");
 export const AB = {
   glitch: { n: "Кракозябры", d: "превращает буквы в закорючки, подожди секунду, и они вернутся" },
   cloud: { n: "Облачко", d: "прячет слово за облаком, нажми на облако, чтобы сдуть" },
@@ -29,6 +30,8 @@ export const AB = {
   bubble: { n: "Пузыри", d: "кнопки улетают в пузырях, лопни пузырь нажатием" },
   charge: { n: "Супер-удар", d: "копит заряд: 3 верных подряд сбивают его, а летящий удар можно отбить нажатием" },
 };
+// подлянки и вызовы Акта 2 описывает мир, где они появляются впервые
+for (const w of WORLDS) Object.assign(AB, w.ab);
 const TAUNTS = {
   angelika: [
     "Спрячу слово за облачком!",
@@ -92,10 +95,10 @@ const TAUNTS = {
   golem: ["Бум. Бум. Ошибка.", "Лава горячая, думай быстрее!", "Мой камень не пробить!"],
   shadow: ["Король вернётся!", "Тьма помнит все ошибки!", "Я быстрее Короля!", "Хе-хе, ты меня не видишь!"],
 };
-// Порядок = сюжет. Жизни, время и награда считаются от ступени (lvl), а не от места в списке: Король
+// Акт 1. Порядок = сюжет. Жизни, время и награда считаются от ступени (lvl), а не от места в списке: Король
 // остаётся на ступени 27, как когда боссов было 28. Победы хранятся индексами — при вставке боссов
-// нужна миграция rv в state/migrations.ts.
-const CAMPAIGN = [
+// нужна миграция rv в state/migrations.ts. Акт 2 (миры) идёт после Тени: content/worlds/.
+const ACT1 = [
   ["Репетитор Ралина", "ralina", "ralina", true, [], "a"],
   ["Клякса", "blot", "blot", true, [], "a"],
   ["Слизняк Опечатка", "slime", "slime", false, ["regen"], "a"],
@@ -189,12 +192,30 @@ export const WIN_LORE = {
   "Маг Безграмот": "Колдун повержен, чары Безграмотности слабеют. Осталось совсем немного!",
   "Король Ошибок": "Король повержен! Но смотри: его Тень ускользнула и унесла последнюю страницу Словаря!",
   "Тень Короля":
-    "Великий Словарь собран! Все буквы вернулись на места. Ралина, Ангелика и Олеся гордятся тобой, {name}!",
+    "Великий Словарь собран! Все буквы вернулись на места. Ралина, Ангелика и Олеся гордятся тобой, {name}! Но на последней странице проступила карта… Акт 2 открыт!",
   "Хамелеон Подменыш": "Хамелеон перестал прятаться и покраснел. Оказывается, он просто стеснялся!",
   "Мех Диктант": "Мех выключился. Из кабины выглянул маленький робот: «Диктант окончен. Пять!»",
 };
-const KING = CAMPAIGN.findIndex(([n]) => n === "Король Ошибок");
-export const BOSSES = CAMPAIGN.map(([name, spr, pal, f, ab, pool], i) => {
+const KING = ACT1.findIndex(([n]) => n === "Король Ошибок");
+/** Индекс Тени Короля — последний босс Акта 1; за ним начинаются миры Акта 2. */
+export const SHADOW = ACT1.length - 1;
+const round1 = (x) => Math.round(x * 10) / 10;
+/**
+ * Акт 2: s — номер босса в Акте 2 (1…50). Ступень lvl продолжает Тень и идёт только на награды; жизни растут
+ * медленно (+5 за босса), время больше не уменьшается: сложность дают бюджет подлянок, вызовы и формы.
+ * floorK — пол жизней по урону героя (hpFloor), чтобы сильный герой не убивал боссов за 4–5 ответов.
+ */
+export function act2Stats(s, { boss = false, final = false } = {}) {
+  return {
+    lvl: round1(28 + 0.4 * (s - 1)),
+    hp: Math.round((650 + 5 * (s - 1)) * (final ? 1.3 : boss ? 1.2 : 1)),
+    time: 5,
+    floorK: final ? 24 : boss ? 20 : 15,
+  };
+}
+/** Жизни босса Акта 2 с полом по урону героя (dmg = gear().dmg); у остальных — как есть. */
+export const hpFloor = (b, dmg) => (b.floorK ? Math.max(b.hp, Math.round(b.floorK * dmg)) : b.hp);
+const act1 = ACT1.map(([name, spr, pal, f, ab, pool], i) => {
   // ступень сложности: первый босс 0, Король 27 (как в кампании из 28), Тень чуть дальше
   const lvl = Math.round(((i * 27) / KING) * 10) / 10;
   return {
@@ -211,6 +232,39 @@ export const BOSSES = CAMPAIGN.map(([name, spr, pal, f, ab, pool], i) => {
     taunts: TAUNTS[pal],
   };
 });
+let next = ACT1.length;
+const act2 = WORLDS.flatMap((w) =>
+  w.bosses.map((wb, k) => {
+    const idx = next++;
+    const st = act2Stats(idx - SHADOW, wb);
+    return {
+      name: wb.name,
+      spr: wb.spr,
+      pal: wb.pal,
+      f: !!wb.f,
+      pl: !!wb.pl,
+      ab: wb.ab,
+      pool: wb.pool,
+      idx,
+      ...st,
+      taunts: wb.taunts,
+      world: w.n,
+      wk: k + 1,
+      budget: wb.budget ?? w.budget,
+      boss: !!wb.boss,
+      final: !!wb.final,
+      ...(wb.scale ? { scale: wb.scale } : {}),
+      ...(wb.fx ? { fx: wb.fx } : {}),
+      ...(wb.exam ? { exam: wb.exam } : {}),
+    };
+  }),
+);
+export const BOSSES = [...act1, ...act2];
+/** Мир Акта 2, где живёт босс (или null для Акта 1). */
+export const worldOf = (b) => WORLDS.find((w) => w.n === b?.world) || null;
+/** Подпись над боссом в бою: «12/37» в Акте 1, «МИР 1 · 3/10» в Акте 2. */
+export const bossTag = (b) =>
+  b.world ? `МИР ${b.world} · ${b.wk}/${worldOf(b).bosses.length}` : `${b.idx + 1}/${SHADOW + 1}`;
 /** Индекс босса кампании по имени (достижения, открытия): индексы сдвигаются, когда добавляются боссы. */
 export const bossIdx = (name) => BOSSES.findIndex((b) => b.name === name);
 /**
@@ -307,6 +361,12 @@ export const FORMS = {
   ],
   "Тень Короля": [{ at: 0.4, name: "Тень-Великан", spr: "shadow2", pal: "shadow2", ab: "fog", say: "Тьма, расти!" }],
 };
+for (const w of WORLDS)
+  for (const b of w.bosses) {
+    LORE[b.name] = b.lore;
+    if (b.win) WIN_LORE[b.name] = b.win;
+    if (b.forms) FORMS[b.name] = b.forms;
+  }
 /** Ответная атака на ошибку (`bossAttack` в battle/effects.js): вид и цвета [светлый, средний, тёмный]. */
 export const ATTACK = {
   ralina: { k: "splat", c: ["#ffffff", "#ff6b6b", "#d62839"] },
@@ -347,6 +407,7 @@ export const ATTACK = {
   king: { k: "royal", c: ["#ffffff", "#fff3a0", "#ffd23f"] },
   shadow: { k: "royal", c: ["#ffffff", "#e0aaff", "#7a4fd6"] },
 };
+for (const w of WORLDS) for (const b of w.bosses) ATTACK[b.pal] = b.atk;
 // Башня: прилагательное в мужском и женском роде + короткое имя босса и его род.
 // Ралина и те, кого она просила спасти, в башню не попадают.
 const TOWER_PREFIX = [

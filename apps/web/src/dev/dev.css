@@ -46,6 +46,10 @@
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 10px;
 }
+.dev-h {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+}
 .dev-card {
   font: inherit;
   color: var(--ink);

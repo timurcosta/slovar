@@ -2,7 +2,8 @@
 import { $, IOS, esc } from "../../lib/dom.js";
 import { ITEMS } from "../../content/items.js";
 import { shownDmg } from "../../content/rules.ts";
-import { BOSSES } from "../../content/bosses.js";
+import { BOSSES, SHADOW, worldOf } from "../../content/bosses.js";
+import { WORLDS } from "../../content/worlds/index.js";
 import { TROPHIES } from "../../content/trophies.js";
 import { drawHero } from "../../render/hero.js";
 import { drawBoss } from "../../render/sprite.js";
@@ -99,6 +100,58 @@ function goal() {
   const next = open.sort((a, b) => a.price - b.price)[0];
   return next ? { item: next, can: false, text: `ещё ${next.price - P.coins}` } : null;
 }
+/** Группы карты: Акт 1 и миры Акта 2 (вкладки над картой), чтобы не листать все 87 боссов лентой. */
+const GROUPS = [
+  { key: "act1", name: "Акт 1", from: 0, to: SHADOW },
+  ...WORLDS.map((w) => {
+    const ids = BOSSES.filter((b) => b.world === w.n).map((b) => b.idx);
+    return { key: w.id, name: w.short, from: ids[0], to: ids.at(-1) };
+  }),
+];
+let mapGroup = null; // выбранная вкладка; null — та, где следующий босс
+/** Карта боссов: вкладки групп и карточки выбранной группы. */
+function renderMap(f) {
+  const cur = GROUPS.find((g) => f >= g.from && f <= g.to) || GROUPS[0],
+    sel = GROUPS.find((g) => g.key === mapGroup && g.from <= P.unlocked) || cur;
+  $("map-worlds").innerHTML = GROUPS.map((g) => {
+    const open = g.from <= P.unlocked,
+      n = g.to - g.from + 1,
+      done = P.beaten.filter((i) => i >= g.from && i <= g.to).length;
+    return `<button class="wtab${g === sel ? " on" : ""}${open ? "" : " locked"}${done === n ? " done" : ""}" data-g="${g.key}" role="tab" aria-selected="${g === sel}" ${open ? "" : "disabled"}>
+      <b>${esc(g.name)}</b><small>${open ? `${done}/${n}` : "закрыто"}</small></button>`;
+  }).join("");
+  $("map-worlds")
+    .querySelectorAll(".wtab:not(.locked)")
+    .forEach(
+      (el) =>
+        (el.onclick = () => {
+          mapGroup = el.dataset.g;
+          renderMap(f);
+        }),
+    );
+  const list = BOSSES.slice(sel.from, sel.to + 1);
+  $("map").innerHTML = list
+    .map((b) => {
+      const i = b.idx,
+        open = i <= P.unlocked,
+        done = P.beaten.includes(i),
+        next = i === f && !done;
+      return `<button class="bcard${open ? "" : " locked"}${next ? " next" : ""}${b.boss ? " wboss" : ""}" data-i="${i}" ${open ? "" : "disabled"} aria-label="${open ? esc(b.name) : "Закрытый босс"}">
+      <canvas id="mp${i}"></canvas><span>${open ? esc(b.name) : "???"}</span><small>${b.world ? b.wk : i + 1}</small>${done ? '<em class="done">✓</em>' : ""}</button>`;
+    })
+    .join("");
+  list.forEach((b) => drawBoss($("mp" + b.idx), b, b.idx > P.unlocked));
+  $("map")
+    .querySelectorAll(".bcard:not(.locked)")
+    .forEach(
+      (el) =>
+        (el.onclick = () => {
+          if (!blockedToday()) startCampaign(+el.dataset.i);
+        }),
+    );
+  $("map").scrollLeft = 0;
+  requestAnimationFrame(centerMap);
+}
 /** Карта боссов на телефоне — лента: прокручиваем к следующему боссу. */
 function centerMap() {
   const m = $("map"),
@@ -128,10 +181,14 @@ export function renderHome() {
     : "все слова уже встречались";
   const f = frontier();
   const mul = diffMul();
+  const allBeaten = BOSSES.every((b) => P.beaten.includes(b.idx)),
+    fw = worldOf(BOSSES[f]);
   $("campaign-sub").textContent =
-    (P.beaten.length >= BOSSES.length
-      ? "Кампания пройдена! Выбери босса или иди в Башню"
-      : `Босс ${f + 1}: ${BOSSES[f].name}`) + (mul > 1 ? ` · награды ×${mul}` : "");
+    (allBeaten
+      ? "Все боссы побеждены! Выбери босса или иди в Башню"
+      : fw
+        ? `${fw.short}: ${BOSSES[f].name}`
+        : `Босс ${f + 1}: ${BOSSES[f].name}`) + (mul > 1 ? ` · награды ×${mul}` : "");
   $("btn-tower").disabled = !towerOpen();
   $("tower-sub").textContent = towerOpen() ? (P.towerBest ? `этаж ${P.towerBest}` : "открыта!") : "с 6-го босса";
   $("awards-sub").textContent = `${Object.keys(P.ach).length} из ${ACH.length}`;
@@ -144,23 +201,7 @@ export function renderHome() {
   $("shop-badge").hidden = !gl?.can;
   $("btn-shop").onclick = () => openShop(gl?.can ? gl.item.slot : undefined);
   $("map-count").textContent = `${P.beaten.length} из ${BOSSES.length}`;
-  $("map").innerHTML = BOSSES.map((b, i) => {
-    const open = i <= P.unlocked,
-      done = P.beaten.includes(i),
-      next = i === f && !done;
-    return `<button class="bcard${open ? "" : " locked"}${next ? " next" : ""}" data-i="${i}" ${open ? "" : "disabled"} aria-label="${open ? esc(b.name) : "Закрытый босс"}">
-      <canvas id="mp${i}"></canvas><span>${open ? esc(b.name) : "???"}</span><small>${i + 1}</small>${done ? '<em class="done">✓</em>' : ""}</button>`;
-  }).join("");
-  BOSSES.forEach((b, i) => drawBoss($("mp" + i), b, i > P.unlocked));
-  $("map")
-    .querySelectorAll(".bcard:not(.locked)")
-    .forEach(
-      (el) =>
-        (el.onclick = () => {
-          if (!blockedToday()) startCampaign(+el.dataset.i);
-        }),
-    );
-  requestAnimationFrame(centerMap);
+  renderMap(f);
   $("ios-sound").hidden = !IOS;
   document.querySelectorAll('input[name="play"]').forEach((r) => (r.checked = r.value === settings.play));
   // режим ответа задал репетитор: вместо переключателя — что он выбрал

@@ -1,5 +1,6 @@
 // Тёмные фоны сцены боя: у каждого босса своя тема (по палитре босса, как ATTACK), рисует render/arena.js.
-// На тёмном фоне эффекты pixelfx светятся так, как задуманы.
+// На тёмном фоне эффекты pixelfx светятся так, как задуманы. Боссы миров Акта 2 стоят на арене своего мира.
+import { WORLDS } from "./worlds/index.js";
 
 /** Тема по палитре босса. Кого нет в списке — ночной луг. */
 export const ARENA = {
@@ -39,6 +40,8 @@ export const ARENA = {
   shadow: "castle",
   wizard: "castle",
 };
+
+for (const w of WORLDS) for (const b of w.bosses) ARENA[b.pal] = b.arena || w.arena;
 
 /** Тема сцены для босса b в бою вида kind (тренировка и логово задания — у доски). */
 export function arenaOf(b, kind) {

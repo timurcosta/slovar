@@ -55,7 +55,33 @@ describe("профиль", () => {
     expect(names).not.toContain("Ластик Стиратель");
     // за Королём открыта Тень, вставленные раньше боссы тоже открыты
     expect(BOSSES[P.unlocked].name).toBe("Тень Короля");
-    expect(P.rv).toBe(3);
+    expect(P.rv).toBe(4);
+  });
+
+  it("rv 3 → 4: прошедшему всех 37 открывается первый босс Акта 2, победы на месте", async () => {
+    const all = Array.from({ length: 37 }, (_, i) => i);
+    const { P } = await load({ sb2_profile: { rv: 3, xpv: 2, unlocked: 36, beaten: all } });
+    const { BOSSES } = await import("../src/content/bosses.js");
+    expect(P.rv).toBe(4);
+    expect(P.beaten).toEqual(all);
+    expect(BOSSES[P.unlocked].name).toBe("Верблюд Двугорбый");
+    expect(P.unlocked).toBe(37);
+  });
+
+  it("rv 3 → 4: кто не прошёл Тень — ничего не меняется", async () => {
+    const { migrateProfile } = await import("../src/state/migrations.ts");
+    const beaten = Array.from({ length: 30 }, (_, i) => i);
+    const p = migrateProfile({ rv: 3, xpv: 2, unlocked: 30, beaten });
+    expect({ rv: p.rv, unlocked: p.unlocked, beaten: p.beaten }).toEqual({ rv: 4, unlocked: 30, beaten });
+    expect(migrateProfile(p)).toEqual(p);
+  });
+
+  it("rv 3 → 4: Акт 1 по-прежнему те же 37 боссов в том же порядке", async () => {
+    const { BOSSES, SHADOW } = await import("../src/content/bosses.js");
+    expect(SHADOW).toBe(36);
+    expect(BOSSES[35].name).toBe("Король Ошибок");
+    expect(BOSSES[36].name).toBe("Тень Короля");
+    expect(BOSSES[37].name).toBe("Верблюд Двугорбый");
   });
 
   it("rv 2 → 3: повторный прогон ничего не меняет", async () => {
