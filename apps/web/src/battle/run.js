@@ -223,7 +223,8 @@ export function openChest(chest, tier, rewardHTML) {
  * сундук вместо случайной, остальные (у Императора — Клинок Владыки Слова) — в «Новые предметы» и тостом.
  */
 function worldPrize(w, b, chest) {
-  const got = prizesOf(b.name, w && w.prize)
+  // имя до превращения: во второй форме у босса другое имя (Бур-Землетряс), а трофей — по имени босса мира
+  const got = prizesOf(G.name0 || b.name, w && w.prize)
     .filter((id) => ITEM[id] && !P.owned[id])
     .map((id) => ITEM[id]);
   if (!got.length) return;

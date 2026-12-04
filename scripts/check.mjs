@@ -1167,6 +1167,7 @@ async function act2W3(p, shot, { expect }) {
   await shot("21-drill-victory");
   await tick(p, 1000);
   await shot("22-drill-chest");
+  expect((await p.textContent("#chest-loot")).includes("Хрустальная кирка"), "в сундуке Бура нет его трофея");
   await p.click("#btn-next");
   await tick(p, 600);
   await w23Gallery(p, 57, 66, "cave");
