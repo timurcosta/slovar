@@ -1390,6 +1390,7 @@ const SCENARIOS = [
     name: "egg",
     kid: {
       name: "Тест",
+      settings: HATCH_KID.settings,
       profile: {
         ...HATCH_KID.profile,
         unlocked: 6,
@@ -1408,7 +1409,7 @@ const SCENARIOS = [
       await tick(p, 800);
       const dead = async () => (await p.locator("#boss-cv.shattered").count()) > 0;
       for (let i = 0; i < 8 && !(await dead()); i++) {
-        await p.click("#opt0");
+        await answerTask(p);
         for (let t = 0; t < 30 && !(await dead()); t++) await tick(p, 100);
       }
       await tick(p, 1300);
