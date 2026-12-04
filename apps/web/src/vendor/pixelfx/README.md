@@ -30,3 +30,14 @@
 - `pickups/collect-burst`
 - `explosions/firework-burst`
 - `spawn/poof`
+- `nature/tornado`
+- `nature/vine-whip`
+- `nature/thorns`
+- `ice/ice-spikes`
+- `projectiles/energy-disc`
+- `lightning/chain-lightning`
+- `melee/thrust`
+- `holy/smite`
+- `arcane/arcane-missiles`
+- `arcane/star-fall`
+- `water/geyser`

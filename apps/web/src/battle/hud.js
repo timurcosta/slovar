@@ -50,6 +50,14 @@ export function renderHUD() {
   $("streak").textContent = G.streak >= 2 ? `СЕРИЯ x${G.streak}` : "";
   // hpLag — урон, который уже посчитан, но удар ещё летит: полоска падает в момент попадания
   $("hp-fill").style.transform = `scaleX(${Math.max(0, Math.min(1, (G.hp + (G.hpLag || 0)) / G.boss.hp))})`;
+  // шкала супер-удара оружия Акта 2 (battle/gearfx.js): заполняется верными ответами, полная мигает
+  const sup = $("hero-super");
+  sup.hidden = !g.super;
+  if (g.super) {
+    const k = Math.min(1, (G.super || 0) / g.superNeed);
+    sup.querySelector("i").style.transform = `scaleX(${k})`;
+    sup.classList.toggle("full", k >= 1);
+  }
   $("hud-lvl").textContent = P.name ? `${P.name.toUpperCase()} · УР ${l}` : `УР ${l}`;
   $("hud-xp").style.transform = `scaleX(${xpProgress(P.xp).frac})`;
   refreshCoins();

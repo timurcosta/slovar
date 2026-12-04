@@ -40,6 +40,7 @@ import {
 import * as vfx from "./vfx.js";
 import { diffMul } from "./difficulty.js";
 import { growOnCorrect, growOnMiss } from "./growth.js";
+import { gearOnCorrect, gearOnMiss, lianaSaves, mirageSaves, rageMul, reviveWith, wisdomTime } from "./gearfx.js";
 import { TASK_U, guardianGone, guardianLeaves, taskHit, taskMiss, taskNext } from "./task.js";
 import { WORLDS } from "../content/worlds/index.js";
 import { TRICKS, clearLive, liveBlocks, liveKey, liveKeyUp, startTrick } from "./tricks/index.js";
@@ -466,13 +467,13 @@ function continueOrLose(next) {
   const g = gear();
   if (G.hearts <= 0 && g.revive && !G.revived) {
     G.revived = true;
-    G.hearts = 3;
-    pop("ФЕНИКС! +3", "heal", "22%");
+    G.hearts = reviveWith(g); // крылья-дроны — полные сердца и взрыв (battle/gearfx.js)
+    pop(g.reviveFull ? `ДРОНЫ! +${G.hearts}` : "ФЕНИКС! +3", "heal", "22%");
     replay(heroCv, "glow");
     sfx.level();
     renderHUD();
     $("feedback").className = "feedback good";
-    $("feedback").textContent = "Крылья феникса воскресили тебя!";
+    $("feedback").textContent = `${g.reviveFull ? "Крылья-дроны" : "Крылья"} воскресили тебя!`;
     later(next, 1200);
     return;
   }
@@ -785,6 +786,7 @@ export function nextQ() {
       () => {
         if (still()) {
           $("word").classList.add("dark");
+          if (gear().lamp) $("word").classList.add("lamp"); // Каска с фонарём: слово видно дольше
           say("Кто выключил свет? Хи-хи");
         }
       },
@@ -1104,7 +1106,7 @@ function roundTime() {
   let t = b.time * (G.type ? TYPE_TIME : 1);
   if (b.ab.includes("haste")) t *= Math.pow(0.95, G.q - 1);
   if (G.enraged) t *= 0.65;
-  return Math.max(3.5, t) + g.time;
+  return Math.max(3.5, t) + g.time + wisdomTime(g);
 }
 function startRage() {
   if (G.raf) {
@@ -1271,7 +1273,7 @@ function resolve(ok, timeout) {
     if (G.type) P.tot.typed++;
     const crit = G.streak >= g.critAt || (g.firstCrit && !G.firstHit);
     G.firstHit = true;
-    let base = G.type ? Math.round(g.dmg * 1.5) : g.dmg;
+    let base = Math.round((G.type ? g.dmg * 1.5 : g.dmg) * rageMul(g)); // ярость брони на 1–2 сердцах
     let dmg = crit ? Math.round(base * g.critMult) : base;
     const power = chal(G, "power", e); // вызов меняет удар (рывок Каната ×3)
     if (power) dmg = Math.round(dmg * power);
@@ -1279,7 +1281,7 @@ function resolve(ok, timeout) {
     const heroBase = G.type ? Math.round((g.dmg - g.petDmg) * 1.5) : g.dmg - g.petDmg;
     let blocked = false;
     if (G.armorLeft > 0) {
-      G.armorLeft--;
+      G.armorLeft = g.breakAll ? 0 : G.armorLeft - 1; // Хрустальная кирка разбивает оба щита
       dmg = 0;
       blocked = true;
     }
@@ -1303,8 +1305,8 @@ function resolve(ok, timeout) {
     later(() => {
       if (blocked) {
         // щит на боссе разлетается: видно, что удар не пропал, а сломал защиту
-        const sh = [...$("boss-shields").querySelectorAll(".shield:not(.broke)")].pop();
-        if (sh) sh.classList.add("broke");
+        const sh = [...$("boss-shields").querySelectorAll(".shield:not(.broke)")];
+        (g.breakAll ? sh : sh.slice(-1)).forEach((s) => s.classList.add("broke"));
         pop("ЩИТ РАЗБИТ!", "crit", "40%");
         sfx.block();
         noiseSweep(2600, 400, 0.25, 0.08, 0.5);
@@ -1331,6 +1333,8 @@ function resolve(ok, timeout) {
     G.hp = Math.max(0, Math.round(G.hp - dmg * lagK));
     G.score += dmg;
     if (G.kind === "task") taskHit(e, delay);
+    // вещи Акта 2: супер-удар, Клинок растёт, залпы, шар-щит, починка (battle/gearfx.js)
+    const gearEnd = gearOnCorrect({ g, e, heroPart, heroBase, blocked, delay, petHit });
     // превращение: жизни упали ниже порога следующей формы
     const form = G.forms[G.formN];
     let formAt = 0;
@@ -1449,11 +1453,12 @@ function resolve(ok, timeout) {
         petPart ? petHit + 300 : 0,
         petRun ? petAt + PET_RUN + 120 : 0,
         volleyEnd,
+        gearEnd,
         formAt ? formAt + 1500 : 0,
       ),
     );
   } else {
-    G.streak = 0;
+    if (!lianaSaves(g)) G.streak = 0; // набор «Джунгли»: первая ошибка не сбрасывает серию
     G.bossMistakes++;
     logAnswer(e.word, false, stat(e.word, "wrong", !!G.type));
     G.mistakes[e.word] = (G.mistakes[e.word] || 0) + 1;
@@ -1471,7 +1476,11 @@ function resolve(ok, timeout) {
     fb.className = "feedback";
     // босс бьёт в ответ своим ударом; сердце снимается, когда удар долетел
     let outcome = "hit";
-    if (G.shieldLeft > 0) {
+    const mirage = mirageSaves(g); // набор «Пустыня»: первая ошибка в бою — босс промахивается
+    if (mirage) {
+      outcome = "dodge";
+      fb.innerHTML = "Мираж! Босс промахнулся. Правильно: " + shown;
+    } else if (G.shieldLeft > 0) {
       G.shieldLeft--;
       outcome = "block";
       fb.innerHTML = "Щит спас! Правильно: " + shown;
@@ -1492,7 +1501,7 @@ function resolve(ok, timeout) {
     if (outcome === "block") later(() => pop("ЩИТ!", "shield", "22%"), hitAt);
     else if (outcome === "dodge")
       later(() => {
-        pop("УКЛОН!", "shield", "22%");
+        pop(mirage ? "МИРАЖ!" : "УКЛОН!", "shield", "22%");
         sfx.whoosh(false);
       }, hitAt);
     else if (dmg > 1) {
@@ -1540,6 +1549,7 @@ function resolve(ok, timeout) {
       }, hitAt + 120);
     }
     growOnMiss(outcome, hitAt); // Кактусёнок колется, супер-лай (battle/growth.js)
+    gearOnMiss(g, e, mirage ? "mirage" : outcome, hitAt); // Мудрость Сфинкса, контрудар (battle/gearfx.js)
     addCharge();
     renderHUD();
     save();

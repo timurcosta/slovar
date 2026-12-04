@@ -1,0 +1,107 @@
+/* Вещи Акта 2 в бою: шкала супер-удара над героем, золотые буквы, смерч Самума, фонарь Каски. */
+.supbar {
+  position: absolute;
+  top: -4px;
+  right: calc(var(--hw) * 0.14);
+  width: calc(var(--hw) * 0.46);
+  height: 8px;
+  padding: 2px;
+  background: var(--ink);
+  z-index: 3;
+  pointer-events: none;
+}
+.supbar[hidden] {
+  display: none;
+}
+.supbar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #45d1e6, #c77dff);
+  transform-origin: left center;
+  transition: transform 0.3s;
+}
+.supbar b {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: 9px;
+  transform: translateX(-50%);
+  padding: 2px 3px 1px;
+  background: var(--ink);
+  color: #fff3a0;
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.supbar.full b {
+  display: block;
+}
+.supbar.full i {
+  animation: superfull 0.3s steps(2) infinite;
+}
+@keyframes superfull {
+  50% {
+    background: #fff3a0;
+  }
+}
+.pop.super {
+  top: 30%;
+  font-size: 15px;
+  color: #c77dff;
+  text-shadow: 2px 2px 0 var(--ink);
+}
+.goldletter {
+  position: absolute;
+  z-index: 4;
+  margin: -10px 0 0 -6px;
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  color: #ffd23f;
+  text-shadow:
+    2px 2px 0 #5a2a00,
+    0 0 6px #fff3a0;
+  pointer-events: none;
+}
+/* Самум: смерч крутит босса */
+.spun {
+  animation: spun 0.9s ease-in-out;
+}
+@keyframes spun {
+  0% {
+    transform: none;
+  }
+  40% {
+    transform: translateY(-10px) rotate(200deg) scale(0.9);
+  }
+  70% {
+    transform: translateY(-6px) rotate(330deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* Каска с фонарём: в «Тьме» слово видно дольше (но не всё время) */
+.word.dark.lamp {
+  animation-name: darkness-lamp;
+}
+@keyframes darkness-lamp {
+  0%,
+  40% {
+    opacity: 0.03;
+  }
+  46%,
+  88% {
+    opacity: 1;
+  }
+  92%,
+  100% {
+    opacity: 0.03;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spun,
+  .supbar.full i {
+    animation: none;
+  }
+}

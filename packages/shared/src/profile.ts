@@ -154,6 +154,8 @@ export interface Profile {
   petXp?: Record<string, number>;
   /** Яйца: id питомца → верных ответов, пока яйцо греется (PET_EGGS). Вылупился — записи нет, питомец в owned. */
   eggs?: Record<string, number>;
+  /** Клинок Владыки Слова: верных ответов с ним (растёт 400 → 650, WORDBLADE в content/worlditems.js). */
+  wordblade?: number;
   daily: Daily | null;
   days: { last: string; streak: number; best?: number };
   day?: DayCounters | null;

@@ -14,9 +14,12 @@ export const setLookSource = (fn) => (lookSource = fn);
 let petLvSource = () => 0;
 export const setPetLvSource = (fn) => (petLvSource = fn);
 const petLv = (eq) => eq.petLv ?? petLvSource(eq.pet) ?? 0;
+// Ступень роста Клинка Владыки Слова (0…5): так же — игра задаёт источник, кабинет может передать eq.bladeLv.
+let bladeSource = () => 0;
+export const setBladeSource = (fn) => (bladeSource = fn);
 
 // guns and blasters are drawn level, the rest lean forward (see the weapon block)
-const LEVEL_WEAPONS = ["dualblaster", "railgun", "annihilator", "rocket", "blackhole", "blaster", "cannon"];
+const LEVEL_WEAPONS = ["dualblaster", "railgun", "annihilator", "rocket", "blackhole", "blaster", "cannon", "neondisc"];
 
 export function drawHero(cv, eq, wrap, fr = 0) {
   // 1px margin on every side so outlines at the edges (pet, wings, weapons) are never clipped
@@ -153,12 +156,68 @@ export function drawHero(cv, eq, wrap, fr = 0) {
       [ox + 9, oy + 18],
     ].forEach(([a, b]) => P(a, b, "#8aa5f2"));
   }
+  if (eq.back === "dronewings") {
+    // два ромба-дрона за плечами, пропеллеры мигают
+    M(ox + 1, oy + 5, 1, 1, "#c9d3e3");
+    M(ox, oy + 6, 3, 1, "#6f7d93");
+    M(ox - 1, oy + 7, 5, 1, "#6f7d93");
+    M(ox, oy + 8, 3, 1, "#6f7d93");
+    M(ox + 1, oy + 9, 1, 1, "#4a5670");
+    M(ox + 1, oy + 7, 1, 1, Math.floor(fr / 2) % 2 ? "#ff4fd8" : "#45d1e6");
+    M(ox - 1 + (fr % 2) * 3, oy + 4, 2, 1, "#e3e8f0");
+    M(ox + 3, oy + 9, 2, 1, "#4a5670");
+  }
+  if (eq.back === "abysswings" || eq.back === "cosmowings") {
+    const cosmo = eq.back === "cosmowings",
+      d1 = cosmo ? "#2a1446" : "#141a33",
+      d2 = cosmo ? "#5a1f9a" : "#2a2238",
+      d3 = cosmo ? "#7a4fd6" : "#3d3550";
+    M(ox - 3, oy + 4, 1, 1, d2);
+    M(ox - 4, oy + 5, 3, 1, d2);
+    M(ox - 4, oy + 6, 7, 1, d2);
+    M(ox - 3, oy + 7, 7, 2, d3);
+    M(ox - 2, oy + 9, 6, 1, d2);
+    M(ox - 1, oy + 10, 5, 1, d1);
+    M(ox, oy + 11, 4, 1, d1);
+    M(ox + 1, oy + 12, 3, 1, d1);
+    // по перьям бегут золотые точки (Бездна) или звёзды (Вселенная)
+    const run = [
+      [-3, 6],
+      [-1, 7],
+      [1, 8],
+      [0, 10],
+      [2, 11],
+      [-2, 5],
+    ];
+    run.forEach(([a, b], i) => {
+      if ((fr + i * 2) % 6 < 3) M(ox + a, oy + b, 1, 1, cosmo ? ["#ffffff", "#45d1e6", "#fff3a0"][i % 3] : "#ffd23f");
+    });
+  }
   x.translate(0, -flap);
+  // ковёр-самолёт: под ногами, бахрома, по ковру бежит волна; ховерборд Неон-райдера — так же
+  if (eq.back === "carpet") {
+    const wv = (i) => (Math.floor(fr / 2 + i / 3) % 4 === 0 ? -1 : 0);
+    for (let i = 0; i < 16; i++) {
+      const cx0 = ox + 2 + i,
+        y = oy + 20 + wv(i);
+      R(cx0, y, 1, 1, i % 4 === 1 ? "#ffd23f" : "#c0283a");
+      R(cx0, y + 1, 1, 1, i % 4 === 3 ? "#3ccfc6" : "#8e1d2b");
+    }
+    P(ox + 1, oy + 20 + wv(0), "#ffd23f");
+    P(ox + 1, oy + 21 + wv(0), "#ffd23f");
+    P(ox + 18, oy + 20 + wv(15), "#ffd23f");
+    P(ox + 18, oy + 21 + wv(15), "#ffd23f");
+  } else if (ck === "neon") {
+    R(ox + 3, oy + 20, 14, 1, "#2a2f4a");
+    R(ox + 2, oy + 20, 1, 1, "#ff4fd8");
+    R(ox + 17, oy + 20, 1, 1, "#ff4fd8");
+    for (let i = 0; i < 12; i++) P(ox + 4 + i, oy + 21, (i + fr) % 4 < 2 ? "#45d1e6" : "#ff4fd8");
+  }
   // head + body
   // hair: light top row, darker lower row so it never melts into the face, whatever the colours
   const hairD = shadeHex(C.hair, 0.68);
   const style = masked ? "classic" : look.style || "classic";
-  const topHidden = LOOK_FULLHELM.includes(eq.helmet) || ck === "space" || ck === "dragonknight"; // helmet or glass dome over the head
+  const topHidden = LOOK_FULLHELM.includes(eq.helmet) || ["space", "dragonknight", "dino", "neon"].includes(ck); // helmet, hood or dome over the head
   R(ox + 7, oy + 2, 6, 1, C.hair);
   R(ox + 6, oy + 3, 8, 1, hairD);
   P(ox + 6, oy + 4, hairD);
@@ -476,6 +535,40 @@ export function drawHero(cv, eq, wrap, fr = 0) {
       M(ox + 6, oy + 19, 3, 1, "#1b6b3a");
       M(ox + 6, oy + 19, 1, 1, "#ffd23f");
       break;
+    case "dino": {
+      // пижама-динозавр: капюшон с зубками и глазками, гребень, жёлтый живот, хвостик
+      R(ox + 6, oy + 1, 8, 3, "#5cbf5a");
+      R(ox + 7, oy, 6, 1, "#5cbf5a");
+      M(ox + 5, oy + 3, 1, 5, "#4aa848");
+      P(ox + 8, oy + 1, "#ffffff");
+      P(ox + 11, oy + 1, "#ffffff");
+      P(ox + 8, oy + 2, "#141a33");
+      P(ox + 11, oy + 2, "#141a33");
+      [7, 9, 11].forEach((a) => P(ox + a, oy + 4, "#ffffff")); // зубки по краю капюшона
+      [8, 10, 12].forEach((a, i) => P(ox + a, oy - 1 + (i === 1 ? 0 : 1), "#ff7a1a")); // гребень
+      P(ox + 10, oy - 1, "#ffd23f");
+      R(ox + 8, oy + 11, 4, 3, "#f2e08a");
+      R(ox + 8, oy + 12, 4, 1, "#e0c860");
+      R(ox + 3, oy + 16, 3, 1, "#5cbf5a"); // хвостик
+      R(ox + 2, oy + 17, 2, 1, "#4aa848");
+      P(ox + 4, oy + 15, "#ff7a1a");
+      M(ox + 6, oy + 19, 3, 1, "#2b7a36");
+      break;
+    }
+    case "neon":
+      // кепка козырьком назад, неоновые полосы, светящиеся кроссовки
+      R(ox + 7, oy + 1, 6, 1, "#ff4fd8");
+      R(ox + 6, oy + 2, 8, 2, "#ff4fd8");
+      R(ox + 6, oy + 3, 8, 1, "#c0309a");
+      R(ox + 9, oy + 2, 2, 1, "#2a2f4a"); // застёжка сзади
+      P(ox + 14, oy + 3, "#ff4fd8");
+      R(ox + 6, oy + 10, 1, 4, "#45d1e6");
+      R(ox + 13, oy + 10, 1, 4, "#45d1e6");
+      R(ox + 7, oy + 12, 6, 1, "#ff4fd8");
+      M(ox + 4, oy + 11, 2, 1, "#45d1e6");
+      M(ox + 6, oy + 19, 3, 1, (fr || 0) % 4 < 2 ? "#45d1e6" : "#7ff0ff");
+      M(ox + 7, oy + 18, 2, 1, "#ff4fd8");
+      break;
     case "wordlord": {
       R(ox + 7, oy + 1, 6, 1, "#f0a000");
       P(ox + 7, oy, "#f0a000");
@@ -687,6 +780,102 @@ export function drawHero(cv, eq, wrap, fr = 0) {
         M(ox + 3, oy + 8, 1, 1, "#ffffff");
         R(ox + 9, oy + 11, 2, 1, "#ffd23f");
         break;
+      case "scarabarmor": // бирюзовая с золотом, на груди жук-скарабей
+        set({
+          chest: "#1f7a6a",
+          pad: "#c99a12",
+          padX: 3,
+          padW: 3,
+          belt: "#c99a12",
+          tasset: "#1f7a6a",
+          bracer: "#c99a12",
+          greave: "#1f7a6a",
+        });
+        R(ox + 9, oy + 10, 2, 1, "#0f3a34");
+        R(ox + 8, oy + 11, 4, 2, "#3cbfae");
+        R(ox + 9, oy + 11, 2, 2, "#2a9d8f");
+        P(ox + 8, oy + 11, "#8af0e8");
+        R(ox + 8, oy + 13, 4, 1, "#ffd23f");
+        M(ox + 7, oy + 11, 1, 1, "#0f3a34");
+        break;
+      case "crystalarmor": // гранёные розово-фиолетовые пластины, белые грани, кристаллы на плечах
+        set({
+          chest: "#e88af0",
+          pad: "#b060d0",
+          padX: 2,
+          padW: 4,
+          belt: "#7a3aa0",
+          tasset: "#b060d0",
+          bracer: "#ffc8f8",
+          greave: "#b060d0",
+        });
+        P(ox + 8, oy + 11, "#ffffff");
+        P(ox + 11, oy + 12, "#ffffff");
+        R(ox + 9, oy + 12, 2, 1, "#b060d0");
+        M(ox + 3, oy + 7, 1, 1, "#e8faff");
+        M(ox + 4, oy + 6, 1, 2, "#ffc8f8");
+        M(ox + 2, oy + 7, 1, 1, "#ffc8f8");
+        break;
+      case "nanoarmor": // чёрная, по неоновым линиям бежит огонёк
+        set({
+          chest: "#232838",
+          pad: "#2a2f4a",
+          padX: 2,
+          padW: 4,
+          belt: "#45d1e6",
+          tasset: "#2a2f4a",
+          bracer: "#45d1e6",
+          greave: "#232838",
+        });
+        R(ox + 7, oy + 12, 6, 1, "#45d1e6");
+        R(ox + 9, oy + 10, 2, 2, "#45d1e6");
+        P(ox + 7 + ((fr || 0) % 6), oy + 12, "#ffffff");
+        M(ox + 3, oy + 9, 3, 1, "#ff4fd8");
+        break;
+      case "constarmor": // тёмно-синяя, золотые созвездия вспыхивают
+        set({
+          chest: "#1b2f7a",
+          pad: "#2f55c8",
+          padX: 2,
+          padW: 4,
+          belt: "#ffd23f",
+          tasset: "#2f55c8",
+          bracer: "#ffd23f",
+          greave: "#1b2f7a",
+        });
+        [
+          [7, 10],
+          [9, 11],
+          [12, 10],
+          [11, 13],
+          [8, 13],
+        ].forEach(([a, b], i) => P(ox + a, oy + b, (i + Math.floor((fr || 0) / 2)) % 5 === 0 ? "#ffffff" : "#ffd23f"));
+        M(ox + 3, oy + 8, 1, 1, "#fff3a0");
+        break;
+      case "cosmoarmor": // чёрно-фиолетовая с туманностью, звёзды мерцают
+        set({
+          chest: "#2a1446",
+          pad: "#5a1f9a",
+          padX: 1,
+          padW: 5,
+          belt: "#ff4fd8",
+          tasset: "#5a1f9a",
+          bracer: "#c77dff",
+          greave: "#2a1446",
+        });
+        R(ox + 8, oy + 11, 2, 1, "#ff4fd8");
+        R(ox + 10, oy + 12, 2, 1, "#7a4fd6");
+        P(ox + 11, oy + 11, "#45d1e6");
+        [
+          [7, 10],
+          [12, 10],
+          [9, 13],
+          [12, 13],
+        ].forEach(([a, b], i) => P(ox + a, oy + b, (fr + i * 2) % 6 < 3 ? "#ffffff" : "#c77dff"));
+        M(ox + 1, oy + 7, 1, 1, "#fff3a0");
+        M(ox + 3, oy + 6, 1, 1, "#ffffff");
+        M(ox + 0, oy + 9, 1, 1, "#c77dff");
+        break;
       case "supernova":
         set({
           chest: "#fff3a0",
@@ -789,6 +978,74 @@ export function drawHero(cv, eq, wrap, fr = 0) {
       P(ox + 10, oy + 1, "#ff4fd8");
       P(ox + 6, oy - 1, "#ffffff");
       P(ox + 13, oy - 2, "#ffd23f");
+    }
+    if (eq.helmet === "sphinxhelm") {
+      // полосатый платок фараона: золото и голубое до плеч, на лбу золотой знак
+      R(ox + 7, oy + 1, 6, 1, "#ffd23f");
+      R(ox + 6, oy + 2, 8, 1, "#2f55c8");
+      R(ox + 6, oy + 3, 8, 1, "#ffd23f");
+      R(ox + 6, oy + 4, 8, 1, "#2f55c8");
+      for (let k = 0; k < 6; k++) M(ox + 5, oy + 3 + k, 1, 1, k % 2 ? "#2f55c8" : "#ffd23f");
+      M(ox + 4, oy + 6, 1, 3, "#ffd23f");
+      M(ox + 4, oy + 7, 1, 1, "#2f55c8");
+      R(ox + 9, oy, 2, 1, "#ffd23f");
+      P(ox + 9, oy + 4, "#3ccfc6");
+      P(ox + 10, oy + 4, "#3ccfc6");
+    }
+    if (eq.helmet === "jaguarhelm") {
+      // капюшон-голова ягуара: уши, пятна, жёлтые глаза, клыки над лбом
+      R(ox + 7, oy + 1, 6, 1, "#e0a030");
+      R(ox + 6, oy + 2, 8, 2, "#e0a030");
+      M(ox + 5, oy + 3, 1, 4, "#c88a20");
+      M(ox + 6, oy, 1, 1, "#e0a030");
+      M(ox + 6, oy - 1, 1, 1, "#c88a20");
+      P(ox + 8, oy + 2, "#ffd23f");
+      P(ox + 11, oy + 2, "#ffd23f");
+      P(ox + 7, oy + 1, "#5a3a10");
+      P(ox + 12, oy + 3, "#5a3a10");
+      P(ox + 10, oy + 1, "#5a3a10");
+      P(ox + 6, oy + 3, "#5a3a10");
+      R(ox + 9, oy + 3, 2, 1, "#3a2010");
+      P(ox + 8, oy + 4, "#ffffff");
+      P(ox + 11, oy + 4, "#ffffff");
+    }
+    if (eq.helmet === "minerhelm") {
+      // жёлтая каска с фонарём, конус света мигает
+      R(ox + 7, oy, 6, 1, "#ffd23f");
+      R(ox + 6, oy + 1, 8, 2, "#ffd23f");
+      R(ox + 5, oy + 3, 10, 1, "#c99a12");
+      R(ox + 9, oy + 1, 2, 2, "#4a5670");
+      P(ox + 9, oy + 1, "#ffffff");
+      P(ox + 10, oy + 2, "#fff3a0");
+      if ((fr || 0) % 8 < 5) {
+        P(ox + 9, oy - 1, "#fff3a0");
+        P(ox + 10, oy - 2, "#fff3a0");
+        P(ox + 8, oy - 2, "#fff3a0");
+      }
+    }
+    if (eq.helmet === "planetcrown") {
+      // обруч и планета с кольцом летает над головой
+      R(ox + 7, oy + 1, 6, 1, "#c77dff");
+      P(ox + 9, oy + 1, "#ffd23f");
+      P(ox + 10, oy + 1, "#45d1e6");
+      const px0 = ox + 8 + Math.round(4 * Math.sin((fr || 0) * 0.35));
+      R(px0, oy - 3, 3, 3, "#ff7a1a");
+      P(px0, oy - 3, "#ffd23f");
+      R(px0 - 1, oy - 2, 5, 1, "#fff3a0");
+    }
+    if (eq.helmet === "universecrown") {
+      // парящий нимб из 6 звёзд крутится над головой
+      R(ox + 7, oy + 1, 6, 1, "#ffd23f");
+      P(ox + 9, oy + 1, "#ff4fd8");
+      P(ox + 10, oy + 1, "#45d1e6");
+      for (let i = 0; i < 6; i++) {
+        const an = (i / 6) * Math.PI * 2 + (fr || 0) * 0.25;
+        P(
+          Math.round(ox + 9.5 + Math.cos(an) * 5),
+          Math.round(oy - 1.5 + Math.sin(an) * 1.5),
+          ["#ffffff", "#ffd23f", "#45d1e6"][i % 3],
+        );
+      }
     }
     if (eq.helmet === "darkcrown") {
       R(ox + 7, oy + 1, 6, 1, "#2a2238");
@@ -985,6 +1242,100 @@ export function drawHero(cv, eq, wrap, fr = 0) {
         P(wx - 3, oy - 3, "#fff3a0");
         P(wx + 3, oy, "#fff3a0");
         break;
+      case "sandsaber": {
+        // изогнутая сабля: клинок к концу загибается, золотая гарда, бирюзовая рукоять
+        R(wx, oy + 2, 2, 8, "#fff3d0");
+        R(wx + 1, oy + 2, 1, 8, "#d8a050");
+        R(wx, oy, 2, 2, "#fff3d0");
+        P(wx + 1, oy - 1, "#fff3d0");
+        P(wx + 2, oy - 2, "#fff3d0");
+        P(wx + 2, oy - 1, "#d8a050");
+        P(wx + 3, oy - 3, "#ffffff");
+        R(wx - 2, oy + 10, 6, 1, "#ffd23f");
+        P(wx - 2, oy + 9, "#ffd23f");
+        R(wx, oy + 11, 2, 2, "#2a9d8f");
+        break;
+      }
+      case "vinewhip":
+        // лиана с листиками, у руки свёрнута кольцом
+        R(wx, oy - 2, 1, 12, "#2b9348");
+        P(wx + 1, oy - 3, "#2b9348");
+        P(wx + 2, oy - 3, "#5cc95c");
+        [
+          [1, 0],
+          [-1, 3],
+          [1, 6],
+          [-1, 8],
+        ].forEach(([a, b]) => P(wx + a, oy + b, "#7fe07a"));
+        R(wx - 1, oy + 10, 3, 1, "#1b6b30");
+        P(wx - 1, oy + 11, "#1b6b30");
+        P(wx + 1, oy + 11, "#1b6b30");
+        R(wx - 1, oy + 12, 3, 1, "#2b9348");
+        break;
+      case "crystalpick":
+        // рукоять и двойной хрустальный клюв
+        R(wx, oy + 1, 1, 12, "#6b4e31");
+        R(wx - 3, oy - 1, 7, 2, "#b060d0");
+        R(wx - 3, oy - 1, 7, 1, "#e88af0");
+        P(wx - 4, oy, "#e88af0");
+        P(wx + 4, oy, "#e88af0");
+        P(wx - 5, oy + 1, "#ffc8f8");
+        P(wx + 5, oy + 1, "#ffc8f8");
+        P(wx, oy - 1, "#ffffff");
+        P(wx, oy - 2, "#b060d0");
+        break;
+      case "neondisc": {
+        // неоновое кольцо у руки, зубцы крутятся
+        const t = (fr || 0) % 2;
+        R(wx, oy + 9, 3, 5, "#172a78");
+        R(wx, oy + 8, 3, 1, "#45d1e6");
+        R(wx, oy + 14, 3, 1, "#45d1e6");
+        R(wx - 1, oy + 9, 1, 5, "#45d1e6");
+        R(wx + 3, oy + 9, 1, 5, "#45d1e6");
+        P(wx + 1, oy + 11, "#ffffff");
+        P(t ? wx - 1 : wx + 3, oy + 8, "#ff4fd8");
+        P(t ? wx + 3 : wx - 1, oy + 14, "#ff4fd8");
+        P(wx + 1, oy + 7 + t * 8, "#7ff0ff");
+        break;
+      }
+      case "lightspear":
+        // длинное древко и белый наконечник-ромб
+        R(wx, oy - 1, 1, 14, "#e0c080");
+        P(wx, oy + 3, "#ffd23f");
+        P(wx, oy + 8, "#ffd23f");
+        P(wx, oy - 5, "#ffffff");
+        R(wx - 1, oy - 4, 3, 1, "#ffffff");
+        R(wx - 1, oy - 3, 3, 1, "#fff3a0");
+        P(wx, oy - 2, "#fff3a0");
+        break;
+      case "wordblade": {
+        // золотой клинок-перо; на каждой ступени роста светится ещё один пиксель
+        R(wx - 1, oy - 3, 3, 12, "#fff3a0");
+        R(wx, oy - 4, 1, 14, "#ffd23f");
+        P(wx, oy - 5, "#ffffff");
+        [-1, 2, 5].forEach((b) => P(wx - 2, oy + b, "#f0a000"));
+        [0, 3, 6].forEach((b) => P(wx + 2, oy + b, "#f0a000"));
+        R(wx - 2, oy + 9, 5, 1, "#7a4fd6");
+        R(wx, oy + 10, 1, 3, "#5a2a00");
+        const lv = eq.bladeLv ?? bladeSource() ?? 0;
+        for (let k = 0; k < lv; k++) P(wx, oy + 7 - k * 2, "#ffffff");
+        break;
+      }
+      case "starstaff": {
+        // посох со звездой, вокруг летают две точки
+        R(wx, oy, 1, 14, "#3d2a6b");
+        P(wx, oy - 5, "#ffd23f");
+        R(wx - 1, oy - 4, 3, 1, "#ffd23f");
+        R(wx - 2, oy - 3, 5, 1, "#ffd23f");
+        R(wx - 1, oy - 2, 3, 1, "#ffd23f");
+        P(wx - 1, oy - 1, "#ffd23f");
+        P(wx + 1, oy - 1, "#ffd23f");
+        P(wx, oy - 3, "#ffffff");
+        const a = (fr || 0) * 0.5;
+        P(Math.round(wx + Math.cos(a) * 4), Math.round(oy - 3 + Math.sin(a) * 3), "#c77dff");
+        P(Math.round(wx - Math.cos(a) * 4), Math.round(oy - 3 - Math.sin(a) * 3), "#45d1e6");
+        break;
+      }
       case "ruler":
         R(wx, oy - 1, 2, 14, "#f5d76e");
         for (let k = 0; k < 7; k++) P(wx, oy + k * 2, "#8a6d1e");
@@ -1184,6 +1535,47 @@ export function drawHero(cv, eq, wrap, fr = 0) {
       pts.forEach(([a, b], i) => {
         if ((fr + i) % 5 === 0) P(a, b, "#ffffff");
       });
+    } else if (A === "sandaura") {
+      // песчинки кружат, по кругу пролетает скарабейчик
+      for (let i = 0; i < 18; i++) {
+        const an = (i / 18) * Math.PI * 2 + fr * 0.18 + Math.sin(i) * 0.2;
+        P(Math.round(15 + Math.cos(an) * 13.5), Math.round(13 + Math.sin(an) * 12), cols[i % cols.length]);
+      }
+      const sa = fr * 0.3;
+      const sx = Math.round(15 + Math.cos(sa) * 13),
+        sy = Math.round(13 + Math.sin(sa) * 11);
+      R(sx, sy, 2, 1, "#1f7a6a");
+      P(sx, sy - 1, "#3cbfae");
+    } else if (A === "fireflies") {
+      // светлячки загораются и гаснут по одному
+      pts.slice(0, 10).forEach(([a, b], i) => {
+        const ph = (fr + i * 7) % 14;
+        if (ph > 5) return;
+        const y = b - (ph > 2 ? 1 : 0);
+        P(a, y, ph === 2 || ph === 3 ? "#ffffff" : cols[i % cols.length]);
+      });
+    } else if (A === "gemaura") {
+      // три самоцвета кружат вокруг героя
+      ["#ff3b3b", "#5cc95c", "#45d1e6"].forEach((c, i) => {
+        const an = (i / 3) * Math.PI * 2 + fr * 0.2;
+        const gx = Math.round(15 + Math.cos(an) * 13),
+          gy = Math.round(13 + Math.sin(an) * 11);
+        P(gx, gy - 1, c);
+        R(gx - 1, gy, 3, 1, c);
+        P(gx, gy + 1, c);
+        P(gx, gy, "#ffffff");
+      });
+    } else if (A === "radiance") {
+      // радужная лента вьётся вокруг героя
+      for (let i = 0; i < 26; i++) {
+        const an = (i / 26) * Math.PI * 2 - fr * 0.15;
+        const rr = 12.5 + Math.sin(i * 0.9 + fr * 0.6) * 1.2;
+        P(
+          Math.round(15 + Math.cos(an) * (rr + 1)),
+          Math.round(13 + Math.sin(an) * rr),
+          cols[Math.floor(i / 4 + fr / 2) % cols.length],
+        );
+      }
     } else if (A === "fireaura" || A === "dragonfire") {
       pts.forEach(([a, b], i) => {
         const rise = (fr + i * 3) % 7,

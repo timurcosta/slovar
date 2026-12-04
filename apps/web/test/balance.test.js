@@ -2,7 +2,9 @@
 // (тогда обнови снимок: npx vitest -u) — см. правило «не меняй баланс без спроса» в CLAUDE.md.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOSSES, towerBoss } from "../src/content/bosses.js";
-import { ITEMS, RARITY, UPGRADES, upCost } from "../src/content/items.js";
+import { ITEMS, UPGRADES, rarityOf, upCost } from "../src/content/items.js";
+import { WORDBLADE } from "../src/content/worlditems.js";
+import { RAGE_MUL, SUPER_MUL, SUPER_NEED } from "../src/progress/superrules.js";
 import { MAXL, levelOf } from "../src/progress/levels.ts";
 import { PET_EGGS, PET_STAGES } from "../src/content/pets.js";
 import { SETS, SET_HEARTS_MAX } from "../src/content/sets.js";
@@ -44,16 +46,38 @@ describe("магазин", () => {
   });
 
   it("питомцы: урон и умения", () => {
-    const keys = ["dmgPlus", "critMult", "heal8", "heal6", "heal5", "drone", "guard5", "coinMul", "prick"];
+    const keys = ["dmgPlus", "critMult", "heal8", "heal6", "heal5", "drone", "guard5", "coinMul", "prick", "ball7"];
     expect(
-      ITEMS.filter((i) => i.slot === "pet").map((i) => [i.id, ...keys.filter((k) => i[k]).map((k) => `${k}=${i[k]}`)]),
+      ITEMS.filter((i) => i.slot === "pet").map((i) => [
+        i.id,
+        ...keys.filter((k) => i[k]).map((k) => `${k}=${i[k]}`),
+        ...(i.volley ? [`volley=каждый ${i.volley.n}-й x${i.volley.mul} от ${i.volley.of}`] : []),
+      ]),
     ).toMatchSnapshot();
   });
 
   it("цены и уровни предметов", () => {
     expect(
-      ITEMS.map((i) => `${i.slot}/${i.id}: ${i.price} lvl${i.lvl ?? "-"} ${RARITY(i.price)[0]}`),
+      ITEMS.map(
+        (i) =>
+          `${i.slot}/${i.id}: ${i.price} lvl${i.lvl ?? "-"} ${rarityOf(i)[0]}${i.opens ? ` · открывает ${i.opens}` : ""}`,
+      ),
     ).toMatchSnapshot();
+  });
+});
+
+describe("Акт 2: вещи миров", () => {
+  it("статы вещей Акта 2, супер-удар, рост Клинка", () => {
+    const keys = ["dmg", "hp", "spikes", "coinMul", "shield", "xpMul", "firstCrit", "time", "dodge", "revive"];
+    keys.push("heal10", "rage", "wisdom", "counter", "breakAll", "lamp", "super");
+    expect({
+      super: `шкала ${SUPER_NEED}, урон x${SUPER_MUL}`,
+      rage: RAGE_MUL,
+      wordblade: WORDBLADE,
+      items: ITEMS.filter((i) => i.opens && i.slot !== "pet").map((i) =>
+        [i.id, ...keys.filter((k) => i[k]).map((k) => `${k}=${i[k]}`)].join(" "),
+      ),
+    }).toMatchSnapshot();
   });
 });
 

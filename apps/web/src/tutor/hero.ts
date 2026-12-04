@@ -1,6 +1,6 @@
 // Блок «Герой» в обзоре ученика: что надето и чем гордится. Без DOM, чтобы проверять тестом.
 import type { Profile } from "@repetitor/shared";
-import { DEFAULT_EQUIP, ITEM, RARITY, SLOTS } from "../content/items.js";
+import { DEFAULT_EQUIP, ITEM, SLOTS, rarityOf } from "../content/items.js";
 
 export interface HeroRow {
   slot: string;
@@ -26,13 +26,18 @@ export function heroInfo(p: Partial<Profile> | null | undefined): HeroInfo {
   const def = DEFAULT_EQUIP as Record<string, string>;
   const rows = (SLOTS as string[][]).map(([slot, label]) => {
     const id = equip[slot] ?? def[slot];
-    const it = (ITEM as Record<string, { name: string; price: number; gift?: boolean; egg?: boolean } | undefined>)[id];
+    const it = (
+      ITEM as Record<
+        string,
+        { name: string; price: number; gift?: boolean; egg?: boolean; trophy?: boolean } | undefined
+      >
+    )[id];
     // «Без брони» и подобные пустышки показываем прочерком; неизвестный id — тоже, без падения.
     if (!it || (id === def[slot] && /^no/.test(id))) return { slot: label, name: null, rarity: "", color: "" };
     // подарки Ралины и питомцы из яиц бесплатны, но «обычный» про них неправда
     if (it.egg) return { slot: label, name: it.name, rarity: "из яйца", color: "#2b9348" };
-    if (it.gift) return { slot: label, name: it.name, rarity: "подарок", color: "#c98500" };
-    const [rarity, color] = RARITY(it.price);
+    if (it.gift && !it.trophy) return { slot: label, name: it.name, rarity: "подарок", color: "#c98500" };
+    const [rarity, color] = rarityOf(it);
     return { slot: label, name: it.name, rarity: rarity.toLowerCase(), color };
   });
   const medals = Object.values(p?.tasks ?? {})

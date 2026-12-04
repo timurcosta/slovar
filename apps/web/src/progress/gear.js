@@ -2,6 +2,7 @@
 import { ITEM } from "../content/items.js";
 import { BREATH, PET_STAGES, petStage } from "../content/pets.js";
 import { setBonus } from "../content/sets.js";
+import { wordbladeDmg } from "../content/worlditems.js";
 import { P } from "../state/profile.ts";
 import { settings } from "../state/settings.ts";
 
@@ -17,7 +18,7 @@ export function gear(eq = P.equip) {
   const breath2 = sets.breath2 && !!BREATH[eq.pet],
     petDmg = p.dmgPlus ? (p.dmgPlus + PET_STAGES[petStage(P.petXp?.[eq.pet])].dmg) * (breath2 ? 2 : 1) : 0;
   return {
-    dmg: (w.dmg || 10) + petDmg + (up.str || 0), // вместе с питомцем
+    dmg: (w.grow ? wordbladeDmg(P.wordblade) : w.dmg || 10) + petDmg + (up.str || 0), // вместе с питомцем
     petDmg, // доля питомца: он бьёт её сам, своей атакой
     fx: w.fx,
     fxCol: w.col,
@@ -39,7 +40,21 @@ export function gear(eq = P.equip) {
     prick: p.prick || 0, // Кактусёнок колет босса, когда тот бьёт героя
     bark: sets.bark, // супер-лай кибер-набора: первые слова боя без подлянок
     breath2,
-    critMult: p.critMult || 2,
-    critAt: 3,
+    critMult: (p.critMult || 2) + (sets.gem ? 0.5 : 0),
+    critAt: sets.constel ? 2 : 3,
+    // Акт 2 (content/worlditems.js, battle/gearfx.js, battle/super.js)
+    super: w.super || null, // супер-удар оружия: шкала копится от верных ответов
+    superNeed: sets.overload ? 6 : 8,
+    breakAll: !!w.breakAll, // кирка разбивает оба щита панциря сразу
+    volley: p.volley || null, // залп питомца каждый n-й верный ответ
+    ball7: !!p.ball7, // броненосец: шар-щит каждый 7-й верный
+    heal10: !!a.heal10, // нано-броня чинит сердце каждый 10-й верный
+    rage: !!a.rage, // ярость героя на 1–2 сердцах
+    wisdom: h.wisdom || 0, // Шлем Сфинкса: +с на слово после ошибки
+    lamp: !!h.lamp, // Каска с фонарём: в темноте слово видно дольше
+    counter: !!b.counter, // контрудар при уклоне
+    reviveFull: b.revive === "full", // крылья-дроны: воскрешение с полными сердцами
+    mirage: sets.mirage, // набор «Пустыня» 5: первая ошибка — промах босса
+    liana: sets.liana, // набор «Джунгли» 5: первая ошибка не сбрасывает серию
   };
 }

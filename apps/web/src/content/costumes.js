@@ -101,8 +101,29 @@ export const COSTUME_KEY = {
   spaceknight: "spaceknight",
   wordlord: "wordlord",
   tatarc: "tatar",
+  dinokigu: "dino",
+  neonrider: "neon",
 };
 Object.assign(COSTUMES, {
+  // Акт 2: пижама-динозавр (Джунгли) и Неон-райдер (трофей Неон-города)
+  dino: {
+    skin: "#f2c09a",
+    hair: "#5a3a22",
+    eye: "#1d2f5c",
+    mouth: "#b5485a",
+    shirt: "#5cbf5a",
+    pants: "#4aa848",
+    shoe: "#2b7a36",
+  },
+  neon: {
+    skin: "#f2c09a",
+    hair: "#1e1e28",
+    eye: "#1d2f5c",
+    mouth: "#b5485a",
+    shirt: "#2a2f4a",
+    pants: "#1f2440",
+    shoe: "#45d1e6",
+  },
   cyberninja: {
     skin: "#f2c09a",
     hair: "#1e1e28",

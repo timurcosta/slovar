@@ -11,7 +11,8 @@ import {
   LOOK_STYLE,
   hairMatches,
 } from "../../content/look.js";
-import { ITEM, ITEMS, RARITY, SLOTS, UPGRADES, showcaseEquip, upCost } from "../../content/items.js";
+import { ITEM, ITEMS, SLOTS, UPGRADES, rarityOf, showcaseEquip, upCost } from "../../content/items.js";
+import { SHOP_WORLDS } from "../../content/worlditems.js";
 import { shownDmg } from "../../content/rules.ts";
 import { COSTUMES, COSTUME_KEY } from "../../content/costumes.js";
 import { MERCHANT_LINES, MERCHANT_PAL, merchantSprite, merchantTable } from "../../content/merchant.js";
@@ -22,14 +23,15 @@ import { P, heroLook, save } from "../../state/profile.ts";
 import { gear } from "../../progress/gear.js";
 import { levelOf } from "../../progress/levels.ts";
 import { refreshCoins } from "../../progress/rewards.js";
-import { floorKey, itemLocked, lockText } from "../../progress/unlocks.js";
-import { SET_OF, setMax, setsWorn } from "../../content/sets.js";
+import { floorKey, itemLocked, lockText, worldReady } from "../../progress/unlocks.js";
+import { SETS, SET_OF, setMax, setsWorn } from "../../content/sets.js";
 import { EGG_OF } from "../../content/pets.js";
 import { checkAch } from "../../progress/achievements.js";
 import { sfx } from "../../audio/sfx.js";
 import { toast } from "../toast.js";
 import { show } from "../screens.js";
 import { perkChips } from "./home.js";
+import "./shop-act2.css";
 
 export let shopTab = "weapon",
   tryOn = null;
@@ -107,7 +109,12 @@ function keeperOnItem(i) {
   const L = MERCHANT_LINES;
   if (P.owned[i.id]) return keeperSay(setLine(i) || line(L.owned));
   if (i.egg) return keeperSay((i.id in (P.eggs || {}) ? L.eggWarm : L.egg).replace("{boss}", EGG_OF[i.id]?.boss || ""));
+  if (i.trophy) return keeperSay(L.trophy.replace("{key}", i.opens));
   if (i.gift) return keeperSay(L.gift);
+  // вещи Акта 2: свои шутки Котофея, закрытые — чем открываются
+  if (i.opens && !worldReady(i)) return keeperSay(L.soonWorld);
+  if (i.opens && itemLocked(i)) return keeperSay(L.lockedWorld.replace("{key}", lockText(i)));
+  if (L.item[i.id] && !(i.lvl > levelOf(P.xp))) return keeperSay(L.item[i.id]);
   if (itemLocked(i)) return keeperSay(floorKey(i) ? L.lockedBoss.replace("{key}", floorKey(i).boss) : L.locked);
   const sl = setLine(i);
   if (sl && P.coins >= i.price && i.lvl <= levelOf(P.xp)) return keeperSay(sl);
@@ -136,10 +143,15 @@ function setDone(it) {
 function renderShop() {
   refreshCoins();
   $("tabs").innerHTML = SLOTS.concat([
+    ["worlds", "Миры"],
+    ["hyper", "ГИПЕР"],
     ["look", "Внешность"],
     ["forge", "Кузница"],
   ])
-    .map(([s, n]) => `<button class="tab" role="tab" aria-selected="${s === shopTab}" data-s="${s}">${n}</button>`)
+    .map(
+      ([s, n]) =>
+        `<button class="tab${s === "hyper" ? " hyper" : ""}" role="tab" aria-selected="${s === shopTab}" data-s="${s}">${n}</button>`,
+    )
     .join("");
   $("tabs")
     .querySelectorAll(".tab")
@@ -197,45 +209,29 @@ function renderShop() {
     return;
   }
   $("items").className = "items";
-  const list = ITEMS.filter((i) => i.slot === shopTab);
-  $("items").innerHTML = list
-    .map((i) => {
-      const own = !!P.owned[i.id],
-        on = P.equip[i.slot] === i.id;
-      const floorLock = !own && itemLocked(i),
-        lvlLock = !own && i.lvl > lvl,
-        locked = floorLock || lvlLock;
-      const [rn, rc] = RARITY(i.price);
-      let act;
-      if (on) act = `<button class="btn small" disabled>Надето</button>`;
-      else if (own) act = `<button class="btn small" data-eq="${i.id}">Надеть</button>`;
-      else if (i.egg)
-        act =
-          i.id in (P.eggs || {})
-            ? `<button class="btn small" disabled>В яйце: ${Math.min(P.eggs[i.id], EGG_OF[i.id].need)} из ${EGG_OF[i.id].need} ответов</button>`
-            : `<button class="btn small" disabled>Яйцо за победу над: ${esc(EGG_OF[i.id]?.boss || "")}</button>`;
-      else if (i.gift) act = `<button class="btn small" disabled>Подарок за победу над Ралиной</button>`;
-      else if (floorLock) act = `<button class="btn small" disabled>${esc(lockText(i))}</button>`;
-      else if (lvlLock) act = `<button class="btn small" disabled>С ${i.lvl} уровня</button>`;
-      else
-        act = `<button class="btn small ${P.coins >= i.price ? "gold" : ""}" data-buy="${i.id}" ${P.coins >= i.price ? "" : "disabled"}>Купить · ${i.price}</button>`;
-      const tier = i.price >= 40000 ? " ultra" : i.price >= 15000 ? " myth" : i.price >= 5000 ? " leg" : "";
-      const badge = i.price
-        ? `<span class="rar" style="color:${rc}">${rn}</span>`
-        : i.egg
-          ? `<span class="rar" style="color:#2b9348">ИЗ ЯЙЦА</span>`
-          : i.gift
-            ? `<span class="rar" style="color:#2a9d8f">ПОДАРОК</span>`
-            : "";
-      // набор: сколько его вещей на герое сейчас
-      const set = SET_OF[i.id],
-        sw = set && setsWorn(P.equip).find((x) => x.set === set);
-      const setTag = set
-        ? `<span class="shop-set">Набор «${esc(set.name)}» ${sw ? sw.n : 0}/${setMax(set)}</span>`
-        : "";
-      return `<div class="icard${on ? " on" : ""}${locked ? " lock" : ""}${tier}" data-try="${i.id}" tabindex="0"><canvas id="ic-${i.id}"></canvas>${badge}<b>${esc(i.name)}</b>${setTag}<small>${esc(i.perk)}</small><div class="act">${act}</div></div>`;
-    })
-    .join("");
+  // вещи Акта 2 живут на своих вкладках: «Миры» (по мирам, с наборами) и «ГИПЕР»; на вкладках слотов — Акт 1
+  const act2 = (i) => !!(i.world || i.act2 || i.hyper);
+  let list, html;
+  if (shopTab === "worlds") {
+    const groups = SHOP_WORLDS.map((w) => ({ w, items: ITEMS.filter((i) => i.world === w.n) }));
+    list = groups.flatMap((g) => g.items).concat(ITEMS.filter((i) => i.act2));
+    html =
+      `<p class="note shop-hint">Вещи открываются по ходу мира: первый босс, пятый, а трофей — у босса мира.</p>` +
+      groups.map(({ w, items }) => worldHead(w, items) + items.map((i) => card(i, lvl)).join("")).join("") +
+      `<h3 class="shop-world">Трофей Акта 2</h3>` +
+      ITEMS.filter((i) => i.act2)
+        .map((i) => card(i, lvl))
+        .join("");
+  } else if (shopTab === "hyper") {
+    list = ITEMS.filter((i) => i.hyper);
+    html =
+      `<p class="note shop-hint">ГИПЕР — вещи для самых сильных героев: откроются после победы над Императором Помарком, с 44 уровня.</p>` +
+      list.map((i) => card(i, lvl)).join("");
+  } else {
+    list = ITEMS.filter((i) => i.slot === shopTab && !act2(i));
+    html = list.map((i) => card(i, lvl)).join("");
+  }
+  $("items").innerHTML = html;
   // на карточке только сама вещь на герое: в полной экипировке оружие и шлем теряются за крыльями и питомцем
   list.forEach((i) => drawHero($("ic-" + i.id), showcaseEquip(P.equip, i)));
   $("items")
@@ -276,13 +272,69 @@ function renderShop() {
           P.tot.bought++;
           save();
           sfx.coin();
+          if (it.hyper) sfx.fanfare(true);
           toast(`Куплено: ${it.name}!`, "quest");
-          keeperSay(setDone(it) || line(MERCHANT_LINES.buy), true);
+          keeperSay(setDone(it) || (it.hyper ? MERCHANT_LINES.hyperBuy : line(MERCHANT_LINES.buy)), true);
           tryOn = null;
           checkAch();
           renderShop();
         }),
     );
+}
+/** Заголовок мира на вкладке «Миры»: название и сколько вещей набора на герое. */
+function worldHead(w, items) {
+  const set = SETS.find((x) => items.some((i) => x.items.includes(i.id))),
+    sw = set && setsWorn(P.equip).find((x) => x.set === set),
+    ready = items.some((i) => worldReady(i));
+  const bonus = set ? set.tiers.map((t) => `${t.n}: ${t.text}`).join(" · ") : "";
+  return `<h3 class="shop-world${ready ? "" : " soon"}">Мир ${w.n} · ${esc(w.short)}${ready ? "" : " <small>скоро</small>"}${set ? `<span class="shop-set">Набор ${sw ? sw.n : 0}/${setMax(set)}</span>` : ""}</h3>${set ? `<p class="note shop-bonus">${esc(bonus)}</p>` : ""}`;
+}
+/** Карточка вещи в лавке: картинка, редкость, набор, что даёт, кнопка. */
+function card(i, lvl) {
+  const own = !!P.owned[i.id],
+    on = P.equip[i.slot] === i.id;
+  const floorLock = !own && itemLocked(i),
+    lvlLock = !own && i.lvl > lvl,
+    locked = floorLock || lvlLock;
+  const [rn, rc] = rarityOf(i);
+  let act;
+  if (on) act = `<button class="btn small" disabled>Надето</button>`;
+  else if (own) act = `<button class="btn small" data-eq="${i.id}">Надеть</button>`;
+  else if (i.egg)
+    act =
+      i.id in (P.eggs || {})
+        ? `<button class="btn small" disabled>В яйце: ${Math.min(P.eggs[i.id], EGG_OF[i.id].need)} из ${EGG_OF[i.id].need} ответов</button>`
+        : `<button class="btn small" disabled>Яйцо за победу над: ${esc(EGG_OF[i.id]?.boss || "")}</button>`;
+  else if (i.trophy) act = `<button class="btn small" disabled>${esc(lockText(i))}</button>`;
+  else if (i.gift) act = `<button class="btn small" disabled>Подарок за победу над Ралиной</button>`;
+  else if (floorLock) act = `<button class="btn small" disabled>${esc(lockText(i))}</button>`;
+  else if (lvlLock) act = `<button class="btn small" disabled>С ${i.lvl} уровня</button>`;
+  else
+    act = `<button class="btn small ${P.coins >= i.price ? "gold" : ""}" data-buy="${i.id}" ${P.coins >= i.price ? "" : "disabled"}>Купить · ${i.price}</button>`;
+  const tier = i.hyper
+    ? " hyper"
+    : i.trophy
+      ? " leg"
+      : i.price >= 40000
+        ? " ultra"
+        : i.price >= 15000
+          ? " myth"
+          : i.price >= 5000
+            ? " leg"
+            : "";
+  const badge =
+    i.price || (i.trophy && !i.egg)
+      ? `<span class="rar" style="color:${rc}">${rn}</span>`
+      : i.egg
+        ? `<span class="rar" style="color:#2b9348">ИЗ ЯЙЦА</span>`
+        : i.gift
+          ? `<span class="rar" style="color:#2a9d8f">ПОДАРОК</span>`
+          : "";
+  // набор: сколько его вещей на герое сейчас
+  const set = SET_OF[i.id],
+    sw = set && setsWorn(P.equip).find((x) => x.set === set);
+  const setTag = set ? `<span class="shop-set">Набор «${esc(set.name)}» ${sw ? sw.n : 0}/${setMax(set)}</span>` : "";
+  return `<div class="icard${on ? " on" : ""}${locked ? " lock" : ""}${tier}" data-try="${i.id}" tabindex="0"><canvas id="ic-${i.id}"></canvas>${badge}<b>${esc(i.name)}</b>${setTag}<small>${esc(i.perk)}</small><div class="act">${act}</div></div>`;
 }
 function renderLook() {
   const L = heroLook(),

@@ -37,6 +37,18 @@ const FX = [
   "pickups/collect-burst",
   "explosions/firework-burst",
   "spawn/poof",
+  // оружие миров Акта 2 и супер-удары (content/items.js: fx, super)
+  "nature/tornado",
+  "nature/vine-whip",
+  "nature/thorns",
+  "ice/ice-spikes",
+  "projectiles/energy-disc",
+  "lightning/chain-lightning",
+  "melee/thrust",
+  "holy/smite",
+  "arcane/arcane-missiles",
+  "arcane/star-fall",
+  "water/geyser",
 ];
 
 const root = new URL("..", import.meta.url).pathname;

@@ -48,10 +48,10 @@ describe("вещи башни открывает кампания", () => {
 });
 
 describe("наборы", () => {
-  it("вещи наборов существуют, у каждого бонус за 3", () => {
+  it("вещи наборов существуют, у каждого бонус за 3 (у набора из 2 вещей — за 2)", () => {
     for (const s of SETS) {
       expect(s.items.every((id) => ITEM[id])).toBe(true);
-      expect(s.tiers[0]).toMatchObject({ n: 3, text: "+1 сердце" });
+      expect(s.tiers[0]).toMatchObject({ n: Math.min(3, s.items.length), text: "+1 сердце" });
     }
   });
 

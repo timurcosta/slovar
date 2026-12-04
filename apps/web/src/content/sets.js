@@ -60,6 +60,64 @@ export const SETS = [
     items: ["galaxy", "galaxycrown", "galaxyc"],
     tiers: [{ n: 3, text: "+1 сердце" }],
   },
+  // Акт 2: по набору на мир (4 вещи лавки + трофей босса мира), за 5 — сила мира
+  {
+    id: "desert",
+    name: "Пустыня",
+    items: ["sandsaber", "sandaura", "scarabarmor", "carpet", "sphinxhelm"],
+    tiers: [
+      { n: 3, text: "+1 сердце" },
+      { n: 5, text: "Мираж: первая ошибка в бою — босс промахивается", power: "mirage" },
+    ],
+  },
+  {
+    id: "jungle",
+    name: "Джунгли",
+    items: ["vinewhip", "fireflies", "jaguarhelm", "dinokigu", "snakepet"],
+    tiers: [
+      { n: 3, text: "+1 сердце" },
+      { n: 5, text: "Лиана: первая ошибка в бою не сбрасывает серию", power: "liana" },
+    ],
+  },
+  {
+    id: "cave",
+    name: "Пещеры",
+    items: ["gemaura", "armadillopet", "crystalarmor", "minerhelm", "crystalpick"],
+    tiers: [
+      { n: 3, text: "+1 сердце" },
+      { n: 5, text: "Самоцвет: крит сильнее на 0.5", power: "gem" },
+    ],
+  },
+  {
+    id: "neon",
+    name: "Неон",
+    items: ["neondisc", "dronewings", "nanoarmor", "owlpet", "neonrider"],
+    tiers: [
+      { n: 3, text: "+1 сердце" },
+      { n: 5, text: "Перегрузка: супер-удар заряжается за 6 очков", power: "overload" },
+    ],
+  },
+  {
+    id: "abyss",
+    name: "Бездна",
+    items: ["lightspear", "radiance", "constarmor", "planetcrown", "abysswings"],
+    tiers: [
+      { n: 3, text: "+1 сердце" },
+      { n: 5, text: "Созвездие: крит уже со 2-го верного подряд", power: "constel" },
+    ],
+  },
+  {
+    id: "wordlord",
+    name: "Владыка Слова",
+    items: ["wordblade", "wordlord"],
+    tiers: [{ n: 2, text: "+1 сердце" }],
+  },
+  {
+    id: "universe",
+    name: "Вселенная",
+    items: ["starstaff", "universecrown", "cosmoarmor", "cosmowings", "whalepet"],
+    tiers: [{ n: 3, text: "+1 сердце" }],
+  },
 ];
 export const SET_OF = Object.fromEntries(SETS.flatMap((s) => s.items.map((id) => [id, s])));
 /** Сколько вещей набора можно надеть сразу: по одной на слот. */
@@ -85,5 +143,10 @@ export function setBonus(equip) {
     bark: powers.has("bark"),
     shine: powers.has("shine"),
     breath2: powers.has("breath2"),
+    mirage: powers.has("mirage"),
+    liana: powers.has("liana"),
+    gem: powers.has("gem"),
+    overload: powers.has("overload"),
+    constel: powers.has("constel"),
   };
 }

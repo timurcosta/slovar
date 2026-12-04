@@ -2,7 +2,8 @@
 import { $, TOUCH, esc } from "../lib/dom.js";
 import { plural } from "../lib/text.js";
 import { pick } from "../lib/random.js";
-import { ITEM, ITEMS, RARITY, showcaseEquip } from "../content/items.js";
+import { ITEM, ITEMS, rarityOf, showcaseEquip } from "../content/items.js";
+import { prizesOf } from "../content/worlditems.js";
 import {
   AB,
   BOSSES,
@@ -49,6 +50,7 @@ import { taskDown } from "./task.js";
 import * as journal from "../progress/history.ts";
 import { today } from "../lib/date.js";
 import { growBossStart } from "./growth.js";
+import { gearBossStart } from "./gearfx.js";
 import { grantEggs } from "../state/migrations.ts";
 import { itemLocked, openedByBoss } from "../progress/unlocks.js";
 import { paintEggDrop } from "../ui/screens/eggs.js";
@@ -181,18 +183,13 @@ const CHEST_GLOW = { 1: "#45d1e6", 2: "#c77dff", 3: "#ffd23f" };
 export function openChest(chest, tier, rewardHTML) {
   const pal = CHEST_PAL[tier] || PALS.chest;
   drawSprite($("chest-cv"), SPR.chest, pal);
-  chestFx(
-    $("chest-cv"),
-    chest.item ? RARITY(chest.item.price)[1] : CHEST_GLOW[tier] || CHEST_GLOW[1],
-    !!chest.item,
-    900,
-  );
+  chestFx($("chest-cv"), chest.item ? rarityOf(chest.item)[1] : CHEST_GLOW[tier] || CHEST_GLOW[1], !!chest.item, 900);
   [0, 160, 320, 480].forEach((ms) => later(() => tone(190 + ms / 4, 0.06, "square", 0.03, 120), ms));
   // награда под сундуком сразу занимает своё место (невидимой): при открытии ничего не сдвигается
   const loot = $("chest-loot");
   let item = "";
   if (chest.item) {
-    const [rn, rc] = RARITY(chest.item.price);
+    const [rn, rc] = rarityOf(chest.item);
     item = `<div class="lootitem" style="--rc:${rc}"><canvas id="loot-cv"></canvas><div><span class="rar">${rn}</span><b>${esc(chest.item.name)}</b>
         <button class="btn small gold" id="btn-equip-new">Надеть</button></div></div>`;
   }
@@ -221,15 +218,21 @@ export function openChest(chest, tier, rewardHTML) {
   }, 900);
 }
 /**
- * Вещь мира за первую победу над боссом мира (w.prize — id из content/items.js). Пока миры её не задают — только
- * сундук 3. Хук для магазина/«развития»: вещь кладётся в сундук вместо случайной.
+ * Вещи за первую победу над боссом мира: w.prize (мир 1 — в content/worlds/w1.js) или BOSS_PRIZE по имени
+ * (миры 2–5 и Император — content/worlditems.js; у мира 2 вместо вещи яйцо в PET_EGGS). Первая вещь кладётся в
+ * сундук вместо случайной, остальные (у Императора — Клинок Владыки Слова) — в «Новые предметы» и тостом.
  */
-function worldPrize(w, chest) {
-  const it = w && w.prize && ITEM[w.prize];
-  if (!it || P.owned[it.id]) return;
-  P.owned[it.id] = 1;
-  G.items.push(it.name);
-  chest.item = it;
+function worldPrize(w, b, chest) {
+  const got = prizesOf(b.name, w && w.prize)
+    .filter((id) => ITEM[id] && !P.owned[id])
+    .map((id) => ITEM[id]);
+  if (!got.length) return;
+  got.forEach((it, i) => {
+    P.owned[it.id] = 1;
+    G.items.push(it.name);
+    if (i === 0) chest.item = it;
+    else setTimeout(() => toast(`Трофей: ${it.name}!`, "ach"), 2600 + i * 800);
+  });
   save();
 }
 /** Строка о бонусах снаряжения за этого босса: чтобы «+25% монет» было видно, а не только написано. */
@@ -298,6 +301,7 @@ export function startBoss(b) {
   $("boss-wrap").classList.remove("enraged", "form2");
   drawBoss(bossCv, b);
   growBossStart(); // супер-лай кибер-набора (battle/growth.js)
+  gearBossStart(); // наборы миров: Мираж и Лиана заново (battle/gearfx.js)
   heroCv.className = "";
   drawFighters();
   $("boss-name").textContent = b.name;
@@ -429,10 +433,10 @@ export function bossDown() {
   const bossCoins = addCoins(Math.round((G.kind === "tower" ? 30 + b.floor * 9 : 30 + b.lvl * 9) * diffMul()));
   addXP(Math.round((G.kind === "tower" ? 30 + b.floor * 4 : 30 + b.lvl * 5) * diffMul()));
   // первая победа над боссом мира — большой сундук и вещь мира (если мир её задал)
-  const worldWin = G.kind === "campaign" && b.boss && firstWin;
+  const worldWin = G.kind === "campaign" && (b.boss || b.final) && firstWin;
   const tier = G.kind === "tower" ? (b.floor % 5 === 0 ? 3 : 1) : worldWin ? 3 : unlockedNew ? 2 : 1;
   const chest = grantChest(tier, null);
-  if (worldWin) worldPrize(worldOf(b), chest);
+  if (worldWin) worldPrize(worldOf(b), b, chest);
   // Воришка побеждён: всё украденное возвращается
   const back = G.stolen ? addCoins(G.stolen, false) : 0;
   G.stolen = 0;

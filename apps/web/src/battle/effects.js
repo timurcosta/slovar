@@ -35,6 +35,10 @@ import * as chestOpen from "../vendor/pixelfx/fx/pickups/chest-open.js";
 import * as collectBurst from "../vendor/pixelfx/fx/pickups/collect-burst.js";
 import * as fireworkBurst from "../vendor/pixelfx/fx/explosions/firework-burst.js";
 import * as poof from "../vendor/pixelfx/fx/spawn/poof.js";
+import * as vineWhip from "../vendor/pixelfx/fx/nature/vine-whip.js";
+import * as energyDisc from "../vendor/pixelfx/fx/projectiles/energy-disc.js";
+import * as thrust from "../vendor/pixelfx/fx/melee/thrust.js";
+import { PALETTES, spoutFx, starsFx } from "./superfx.js";
 
 export function pop(text, cls = "", left = "72%") {
   const el = document.createElement("div");
@@ -158,8 +162,18 @@ function swing(style, dash, glow, hold = 0) {
   );
 }
 /** Питомец ближнего боя: сам добегает (допрыгивает, долетает) до босса. */
-export const petRunsIn = () => ["pounce", "bite", "swoop"].includes(PET_ATK[P.equip.pet]);
-const PET_HIT = { pounce: 320, bite: 320, breath: 330, laser: 160, shell: 300, swoop: 300, needles: 260 };
+export const petRunsIn = () => ["pounce", "bite", "swoop", "roll"].includes(PET_ATK[P.equip.pet]);
+const PET_HIT = {
+  pounce: 320,
+  bite: 320,
+  breath: 330,
+  laser: 160,
+  shell: 300,
+  swoop: 300,
+  needles: 260,
+  roll: 320,
+  spout: 260,
+};
 const CACTUS = ["#f2eecb", "#8ee07a", "#3fa34d"];
 /** Через сколько мс после старта атаки питомец попадает по боссу. */
 export const petHitDelay = () => PET_HIT[PET_ATK[P.equip.pet]] || 300;
@@ -189,7 +203,7 @@ export function petAttack() {
   petCv.style.setProperty("--dx", dx + "px");
   // дракон подлетает, если струя огня (~110 пикселей pixelfx) не достаёт до босса — на широком экране далеко
   const fly = kind === "breath" && !REDUCED ? Math.max(0, at[0] - mouth[0] - 110 * vfx.qx()) : 0;
-  if (kind === "pounce" || kind === "bite") petDash(dx, kind === "bite");
+  if (kind === "pounce" || kind === "bite" || kind === "roll") petDash(dx, kind !== "pounce");
   else if (fly)
     petCv.animate(
       [
@@ -229,6 +243,13 @@ export function petAttack() {
       }),
     );
   }
+  // броненосец катится шаром и бьёт кристаллами
+  if (kind === "roll")
+    setTimeout(() => {
+      spark(at, "#e88af0");
+      sfx.clang();
+    }, hitAt - 20);
+  if (kind === "spout") spoutFx();
   if (kind === "needles") {
     replay(petCv, "pa-shell");
     sfx.whoosh(false);
@@ -336,6 +357,16 @@ const MELEE = {
     [swordSlash, { feet: true, lead: -120, radius: 44, angle: 0.45, seed: 5, palette: PLASMA, sparks: ICE_SPARKS }],
   ],
   fireslash: () => [[heavyCleave, { feet: true, lead: 200, from: 0.2, until: 1.4 }]],
+  // Акт 2: изогнутая сабля с песком, хрустальная кирка, Клинок Владыки Слова, Копьё Света
+  sandslash: () => [
+    [swordSlash, { feet: true, lead: 40, radius: 46, palette: PALETTES.SAND.slice(1), sparks: ["#fff3d0", "#f0c070"] }],
+  ],
+  pick: () => [
+    [bluntHit, { anchor: [0, -22], lead: 0, until: 0.8, palette: PALETTES.CRYSTAL.slice(1) }],
+    [hitSpark, { anchor: [0, -20], lead: -60, palette: PALETTES.CRYSTAL.slice(2) }],
+  ],
+  wordslash: () => [[doubleSlash, { feet: true, lead: 100, palette: GOLD }]],
+  thrust: () => [[thrust, { anchor: [58, 0], lead: 120, palette: GOLD }]],
 };
 /**
  * Удар героя оружием kind (цвет col). Возвращает момент попадания (мс): тогда показывается урон.
@@ -423,6 +454,23 @@ function strike(kind, col, petRun) {
     setTimeout(() => sfx.boom(true), t);
     return t;
   }
+  // Лиана-хлыст: лиана вырастает перед боссом и хлещет его
+  if (kind === "vine") {
+    sfx.whoosh(false);
+    setTimeout(() => sfx.clang(), 420);
+    vfx.pfx(vineWhip, hit, { anchor: [64, -28], from: 0.2, until: 1.15 });
+    return 430;
+  }
+  // Неоновый диск: летит в босса и возвращается
+  if (kind === "disc") {
+    const pal = vfx.shades(col || "#45d1e6");
+    sfx.saber();
+    vfx.pfx(energyDisc, gun, { move: { to: hit, ms: 300 }, until: 0.3, palette: pal });
+    vfx.pfx(energyDisc, hit, { move: { to: gun, ms: 300 }, until: 0.3, delay: 300, palette: pal });
+    setTimeout(() => sfx.zap(), 300);
+    return 300;
+  }
+  if (kind === "stars") return starsFx();
   if (kind === "bolt") {
     // молот поднимается, бьёт оземь — и с неба бьёт молния
     swing("smash", 0, "#ffd23f");
@@ -445,8 +493,16 @@ function strike(kind, col, petRun) {
   }
   // melee: wind up, run in and swing the actual weapon
   const dash = dashTo(h, b);
-  const style = kind === "smash" ? "smash" : kind === "scythe" ? "sweep" : kind === "saber" ? "double" : "slash";
-  swing(style, dash, kind === "saber" || kind === "goldslash" || kind === "fireslash" ? col : null, hold(330));
+  const style =
+    kind === "smash" || kind === "pick"
+      ? "smash"
+      : kind === "scythe"
+        ? "sweep"
+        : kind === "saber" || kind === "wordslash"
+          ? "double"
+          : "slash";
+  const glow = ["saber", "goldslash", "fireslash", "wordslash", "thrust"].includes(kind);
+  swing(style, dash, glow ? col : null, hold(330));
   tone(140, 0.18, "triangle", 0.04, 260); // wind-up
   setTimeout(() => {
     if (kind === "saber") sfx.saber();

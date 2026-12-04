@@ -1,7 +1,8 @@
 // Сборка профиля из сохранённых данных любой старой версии. Чистые функции: без localStorage и DOM,
 // поэтому их можно тестировать и переиспользовать на сервере. Миграции не удаляй: старые коды
 // сохранения проходят через них при каждой загрузке.
-import { BOSSES } from "../content/bosses.js";
+import { BOSSES, worldOf } from "../content/bosses.js";
+import { prizesOf } from "../content/worlditems.js";
 import { DEFAULT_EQUIP, ITEM, ITEMS } from "../content/items.js";
 import { PET_EGGS } from "../content/pets.js";
 import type { Equip, Profile, Slot } from "./types.ts";
@@ -121,6 +122,7 @@ export function freshProfile(): Profile {
     dlog: {},
     petXp: {},
     eggs: {},
+    wordblade: 0,
   };
 }
 
@@ -136,6 +138,26 @@ export function grantEggs(p: Profile): string[] {
     if (i < 0 || !(p.beaten || []).includes(i) || p.owned[e.pet] || e.pet in p.eggs) continue;
     p.eggs[e.pet] = 0;
     got.push(e.pet);
+  }
+  return got;
+}
+
+/**
+ * Трофеи боссов миров (prize мира и BOSS_PRIZE в content/worlditems.js) тем, кто победил босса мира до того, как
+ * трофей появился. Повторный вызов ничего не меняет. Возвращает id выданных вещей.
+ */
+export function grantPrizes(p: Profile): string[] {
+  const got: string[] = [];
+  const bosses = BOSSES as unknown as { name: string; boss?: boolean; final?: boolean; world?: number }[];
+  for (const i of p.beaten || []) {
+    const b = bosses[i];
+    if (!b || !(b.boss || b.final)) continue;
+    const w = worldOf(b) as { prize?: string | string[] } | null;
+    for (const id of prizesOf(b.name, w && w.prize) as string[])
+      if (itemById[id] && !p.owned[id]) {
+        p.owned[id] = 1;
+        got.push(id);
+      }
   }
   return got;
 }
@@ -214,6 +236,8 @@ export function migrateProfile(stored: Partial<Profile> | null, legacyHero?: { x
   if (!isMap(P.eggs)) P.eggs = {};
   // кто уже победил Кактуса Колючку, получает яйцо Кактусёнка при первом запуске
   grantEggs(P);
+  // трофеи боссов миров тем, кто победил их раньше, чем трофей появился в игре
+  grantPrizes(P);
 
   // котик Оскар заменён обычным котом, разница возвращается монетами
   if (P.owned && P.owned.oscar) {

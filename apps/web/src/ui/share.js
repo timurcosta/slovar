@@ -1,7 +1,7 @@
 // «Похвастаться»: картинка с героем во весь рост, уровнем и заслугами на фоне ночного замка с заставки.
 // Холст 1080×1350 (формат поста). Отдаётся системному «Поделиться» (телефон) или скачивается.
 import { $ } from "../lib/dom.js";
-import { ITEM, RARITY } from "../content/items.js";
+import { ITEM, rarityOf } from "../content/items.js";
 import { BOSSES } from "../content/bosses.js";
 import { AURA_GLOWC } from "../content/auras.js";
 import { TIER, TROPHIES, TROPHY_SPR } from "../content/trophies.js";
@@ -43,10 +43,12 @@ function outlined(x, text, px, y, size, fill, align = "center") {
 
 /** Самая дорогая надетая вещь — ею и хвастаемся. */
 function bestItem() {
+  // трофеи миров бесплатны, но ценнее мифа; Клинок Владыки Слова — как ГИПЕР
+  const worth = (it) => it.price || (it.act2 ? 120000 : it.trophy ? 15000 : 0);
   let best = null;
   for (const id of Object.values(P.equip)) {
     const it = ITEM[id];
-    if (it && it.price > (best?.price || 0)) best = it;
+    if (it && worth(it) > (best ? worth(best) : 0)) best = it;
   }
   return best;
 }
@@ -119,7 +121,7 @@ export async function drawShareCard(cv, backdrop = "castle") {
 
   const it = bestItem();
   if (it) {
-    const [rn, rc] = RARITY(it.price);
+    const [rn, rc] = rarityOf(it);
     x.font = `800 28px ${BODY}`;
     x.fillStyle = "#d9d3ff";
     const label = `${it.name} · `,

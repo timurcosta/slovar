@@ -2,6 +2,46 @@
 
 // second animation frame for each pet: blink, tail wag, wing flap, propellers
 export const PET_SPR2 = {
+  snakepet: `
+...........GGG.
+..........GWEGG
+.GGG..GGG.GGGGGR
+GGYGGGGYGGGYG..R
+GgGgGgGgGgGg...
+.ggg..ggg.gg...`,
+  armadillopet: `
+............
+....C..C....
+...SSCSSS...
+..SsSSsSSS..
+..SSSSSSsS..
+..SSsSSSSS..
+...SSSSSS...
+....ssss....`,
+  owlpet: `
+.M......M.
+.MM....MM.
+.SSSSSSSS.
+SSOOSSOOSS
+SOWOSSOWOS
+SSOOSSOOSS
+.SSSKKSSS.
+SSLLLLLLSS
+SSLlLLlLSS
+.SLLLLLLS.
+..S....S..
+..KK..KK..`,
+  whalepet: `
+......W.w.W....
+.......W.W.....
+...BBBBBB......
+.BBBBsBBBsB....
+BBBBBBBsBBBB...
+TBBBBBBBBBEBB..
+TTBBBBBBBBBBBB.
+TBBLLLLLLLLBB..
+...BLLLLLLBB...
+....BB..BB.....`,
   cactuspet: `
 ......FF...
 .....FfF...
@@ -128,6 +168,45 @@ TTG.GGGGGGYY......
 .....HH...HH......`,
 };
 export const PET_SPR = {
+  snakepet: `
+...........GGG.
+..........GWEGG
+.GGG..GGG.GGGGG
+GGYGGGGYGGGYG..
+GgGgGgGgGgGg...
+.ggg..ggg.gg...`,
+  armadillopet: `
+....C..C....
+...CSSCSS...
+..SSSSSSSS..
+.SsSSsSSsSH.
+.SSSSSSSSSHE
+..sssssssHHN
+..FF....FF..`,
+  owlpet: `
+.M......M.
+.MM....MM.
+.SSSSSSSS.
+SSOOSSOOSS
+SOYOSSOYOS
+SSOOSSOOSS
+.SSSKKSSS.
+.SLLLLLLS.
+SSLlLLlLSS
+.SLLLLLLS.
+..S....S..
+..KK..KK..`,
+  whalepet: `
+.......W.W.....
+........W......
+...BBBBBB......
+.BBBsBBBBsB....
+BBBBBBsBBBBB...
+TBBBBBBBBBEBB..
+TTBBBBBBBBBBBB.
+TBBLLLLLLLLBB..
+...BLLLLLLBB...
+....BB..BB.....`,
   cactuspet: `
 .....FF....
 ....FfF....
@@ -254,6 +333,19 @@ TTG.GGGGGGYY......
 .....HH...HH......`,
 };
 export const PET_PAL = {
+  snakepet: { G: "#3fbf5a", g: "#2b7a36", Y: "#ffd23f", W: "#ffffff", E: "#141a33", R: "#e8607a" },
+  armadillopet: { C: "#e8faff", S: "#b060d0", s: "#7a3aa0", H: "#d8b898", E: "#141a33", N: "#e88af0", F: "#6a5a4a" },
+  owlpet: {
+    M: "#6f7d93",
+    S: "#c9d3e3",
+    O: "#2a2f4a",
+    Y: "#45d1e6",
+    W: "#ffffff",
+    K: "#ffd23f",
+    L: "#e3e8f0",
+    l: "#9aa7bd",
+  },
+  whalepet: { B: "#2f55c8", T: "#1b2f7a", s: "#fff3a0", E: "#ffffff", L: "#a8f0ff", W: "#a8f0ff", w: "#ffffff" },
   cactuspet: {
     G: "#3fa34d",
     g: "#2b7a36",
@@ -335,6 +427,22 @@ export const PET_PAL = {
 };
 // where each pet's head is, per animation frame: [left x, band row, width] in sprite pixels
 export const PET_CAP = {
+  snakepet: [
+    [10, 1, 4],
+    [10, 1, 4],
+  ],
+  armadillopet: [
+    [9, 3, 3],
+    [9, 3, 3],
+  ],
+  owlpet: [
+    [2, 2, 6],
+    [2, 2, 6],
+  ],
+  whalepet: [
+    [3, 2, 6],
+    [3, 2, 6],
+  ],
   cactuspet: [
     [4, 3, 4],
     [4, 3, 4],
@@ -373,6 +481,10 @@ export const PET_CAP = {
   ],
 };
 export const PET_ATK = {
+  snakepet: "bite",
+  armadillopet: "roll",
+  owlpet: "laser",
+  whalepet: "spout",
   cactuspet: "needles",
   cat: "pounce",
   robodog: "bite",
@@ -406,5 +518,7 @@ export const petStage = (n = 0) => PET_STAGES.reduce((s, st, i) => (n >= st.at ?
  */
 export const PET_EGGS = [
   { pet: "cactuspet", boss: "Кактус Колючка", need: 50, egg: ["#e9f5d0", "#5fbf5a", "#b5cf98"] },
+  // трофей мира 2 (босс мира — Змей Многоточие): малыш босса, бусинки многоточия на скорлупе
+  { pet: "snakepet", boss: "Змей Многоточие", need: 150, egg: ["#d8f0c8", "#2b9348", "#a8c898"] },
 ];
 export const EGG_OF = Object.fromEntries(PET_EGGS.map((e) => [e.pet, e]));

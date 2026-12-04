@@ -47,6 +47,8 @@ const HAIR_FOR = {
   cyborg: ["black", "silver", "red"],
   tatar: ["black", "brown", "light"],
   wordlord: ["blond", "purple", "silver"],
+  dino: ["brown", "ginger", "blond"],
+  neon: ["black", "blue", "mint"],
 };
 const HAIR_ARMOR = {
   pads: ["brown", "black", "ginger", "light"],
@@ -59,6 +61,11 @@ const HAIR_ARMOR = {
   titan: ["black", "red", "silver"],
   stararmor: ["purple", "silver", "blue"],
   supernova: ["blond", "ginger", "silver"],
+  scarabarmor: ["black", "brown", "blond"],
+  crystalarmor: ["silver", "purple", "blond"],
+  nanoarmor: ["black", "blue", "mint"],
+  constarmor: ["blond", "silver", "blue"],
+  cosmoarmor: ["purple", "silver", "blue"],
 };
 export function hairMatches(eq) {
   const base = HAIR_FOR[COSTUME_KEY[eq.costume] || "school"] || [];
@@ -67,4 +74,13 @@ export function hairMatches(eq) {
   const both = base.filter((h) => arm.includes(h));
   return both.length ? both : base;
 }
-export const LOOK_FULLHELM = ["knight", "horns", "dragonhelm", "spacehelm", "tubeteika"]; // cover the top of the head
+export const LOOK_FULLHELM = [
+  "knight",
+  "horns",
+  "dragonhelm",
+  "spacehelm",
+  "tubeteika",
+  "sphinxhelm",
+  "jaguarhelm",
+  "minerhelm",
+]; // cover the top of the head

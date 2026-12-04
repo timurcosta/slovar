@@ -1,6 +1,7 @@
 // Главный экран.
 import { $, IOS, esc } from "../../lib/dom.js";
-import { ITEMS } from "../../content/items.js";
+import { ITEM, ITEMS } from "../../content/items.js";
+import { WORDBLADE, wordbladeStage } from "../../content/worlditems.js";
 import { shownDmg } from "../../content/rules.ts";
 import { BOSSES, SHADOW, worldOf } from "../../content/bosses.js";
 import { WORLDS } from "../../content/worlds/index.js";
@@ -57,6 +58,15 @@ export function perkChips(g, eq = P.equip, full = false) {
   if (g.revive) c.push("Воскрешение");
   if (g.prick) c.push("Колючки");
   if (g.dodge) c.push(`Уклон ${Math.round(g.dodge * 100)}%`);
+  // вещи Акта 2 (content/worlditems.js)
+  if (g.super) c.push("Супер-удар");
+  if (ITEM[eq.weapon]?.grow) c.push(`Клинок ${wordbladeStage(P.wordblade)}/${WORDBLADE.steps}`);
+  if (g.volley) c.push("Залп");
+  if (g.ball7) c.push("Шар-щит");
+  if (g.heal10) c.push("Починка");
+  if (g.rage) c.push("Ярость");
+  if (g.wisdom) c.push("Мудрость");
+  if (g.counter) c.push("Контрудар");
   if (P.lep) c.push("Лепёшка: +1 сердце");
   return c.map((t, i) => `<span class="chip${i > 1 ? " gold" : ""}">${t}</span>`).join("") + setChips(eq, full);
 }

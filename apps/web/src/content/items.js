@@ -1,4 +1,5 @@
 // Гардероб: слоты, все предметы с ценами и бонусами, редкость, прокачка.
+import { ACT2_ITEMS } from "./worlditems.js";
 
 export const SLOTS = [
   ["weapon", "Оружие"],
@@ -10,7 +11,8 @@ export const SLOTS = [
   ["costume", "Костюм"],
 ];
 /* Урон в текстах (perk) показан ×10, как в бою (DMG_SHOW в content/rules.ts): dmg 10 → «Урон 100».
-   Prices follow one ladder (see RARITY): ОБЫЧНЫЙ < 400, РЕДКИЙ 400–1499, ЭПИК 1500–4999, ЛЕГЕНДА 5000–14999, МИФ 15000+.
+   Prices follow one ladder (see RARITY): ОБЫЧНЫЙ < 400, РЕДКИЙ 400–1499, ЭПИК 1500–4999, ЛЕГЕНДА 5000–14999, МИФ 15000+,
+   УЛЬТРА 40000+, ГИПЕР 120000+ (вещи после Императора Помарка).
    Rough income: 15 minutes a day gives about 150–250 coins. */
 export const ITEMS = [
   // weapons: school stuff → melee → guns → energy → mythic tech
@@ -622,20 +624,27 @@ export const ITEMS = [
     prick: 3,
     perk: "Урон 20. Колючий: когда босс бьёт тебя, колет его на 30",
   },
+  // Акт 2: вещи миров, трофеи, Клинок Владыки Слова, ГИПЕР (content/worlditems.js)
+  ...ACT2_ITEMS,
 ];
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 export const RARITY = (p) =>
-  p >= 40000
-    ? ["УЛЬТРА", "#ff4fd8"]
-    : p >= 15000
-      ? ["МИФ", "#d62839"]
-      : p >= 5000
-        ? ["ЛЕГЕНДА", "#c98500"]
-        : p >= 1500
-          ? ["ЭПИК", "#7a4fd6"]
-          : p >= 400
-            ? ["РЕДКИЙ", "#2f55c8"]
-            : ["ОБЫЧНЫЙ", "#5d6f93"];
+  p >= 120000
+    ? ["ГИПЕР", "#7a3cff"]
+    : p >= 40000
+      ? ["УЛЬТРА", "#ff4fd8"]
+      : p >= 15000
+        ? ["МИФ", "#d62839"]
+        : p >= 5000
+          ? ["ЛЕГЕНДА", "#c98500"]
+          : p >= 1500
+            ? ["ЭПИК", "#7a4fd6"]
+            : p >= 400
+              ? ["РЕДКИЙ", "#2f55c8"]
+              : ["ОБЫЧНЫЙ", "#5d6f93"];
+/** Редкость вещи для ярлыка: трофеи боссов миров и Акта 2 — свой ярлык, остальное — по цене. */
+export const rarityOf = (i) =>
+  i.act2 ? ["ТРОФЕЙ АКТА 2", "#c98500"] : i.trophy ? ["ТРОФЕЙ", "#c98500"] : RARITY(i.price);
 export const UPGRADES = [
   { id: "str", name: "Сила", d: "+10 к урону за уровень", max: 99, base: 100, k: 1.28 },
   { id: "hp", name: "Живучесть", d: "+1 сердце за уровень", max: 10, base: 200, k: 1.6 },

@@ -1,0 +1,56 @@
+/* Лавка: вкладки «Миры» (вещи по мирам Акта 2, наборы) и «ГИПЕР» (радужная рамка). */
+.items .shop-world,
+.items .shop-hint,
+.items .shop-bonus {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.items .shop-world {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 8px;
+  font-size: 15px;
+}
+.items .shop-world small {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+.items .shop-world .shop-set {
+  margin-left: auto;
+}
+.items .shop-world.soon {
+  opacity: 0.75;
+}
+.items .shop-bonus {
+  margin-top: -6px;
+  font-size: 12px;
+}
+.icard.hyper {
+  position: relative;
+  border-color: transparent;
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(135deg, #ff3b3b, #ffd23f, #5cc95c, #45d1e6, #7a4fd6, #ff4fd8) border-box;
+  box-shadow:
+    3px 3px 0 #7a3cff,
+    0 0 14px rgba(122, 60, 255, 0.35);
+}
+.icard.hyper .rar {
+  background: linear-gradient(90deg, #ff3b3b, #ffd23f, #5cc95c, #45d1e6, #7a4fd6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+}
+.tab.hyper {
+  background:
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(135deg, #ff3b3b, #ffd23f, #5cc95c, #45d1e6, #7a4fd6) border-box;
+  border-color: transparent;
+}
+.tab.hyper[aria-selected="true"] {
+  background:
+    linear-gradient(var(--ink), var(--ink)) padding-box,
+    linear-gradient(135deg, #ff3b3b, #ffd23f, #5cc95c, #45d1e6, #7a4fd6) border-box;
+}
