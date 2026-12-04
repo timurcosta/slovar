@@ -34,6 +34,10 @@ import { monsters } from "../progress/taskrules.ts";
 import { taskDown } from "./task.js";
 import * as journal from "../progress/history.ts";
 import { today } from "../lib/date.js";
+import { growBossStart } from "./growth.js";
+import { grantEggs } from "../state/migrations.ts";
+import { itemLocked, openedByBoss } from "../progress/unlocks.js";
+import { paintEggDrop } from "../ui/screens/eggs.js";
 
 /** Время на ответ для окна знакомства: «по росту» бывает и выбор, и ввод (ввод дольше в TYPE_TIME раз). */
 function introTime(b, g) {
@@ -252,6 +256,7 @@ export function startBoss(b) {
   $("boss-wrap").style.filter = b.filter || "";
   $("boss-wrap").classList.remove("enraged", "form2");
   drawBoss(bossCv, b);
+  growBossStart(); // супер-лай кибер-набора (battle/growth.js)
   heroCv.className = "";
   drawFighters();
   $("boss-name").textContent = b.name;
@@ -331,7 +336,14 @@ export function bossDown() {
     if (b.training === "err") P.tot.errRuns = (P.tot.errRuns || 0) + 1;
     else P.tot.newRuns = (P.tot.newRuns || 0) + 1;
   } else if (G.kind === "campaign") {
-    if (!P.beaten.includes(b.idx)) P.beaten.push(b.idx);
+    if (!P.beaten.includes(b.idx)) {
+      // первая победа: яйцо (PET_EGGS) и вещи, которые этот босс открывает вместо этажа башни
+      const shut = ITEMS.filter((i) => itemLocked(i));
+      P.beaten.push(b.idx);
+      G.newEggs = grantEggs(P);
+      const un = shut.filter((i) => !itemLocked(i)).map((i) => i.name);
+      if (un.length) setTimeout(() => toast(`Победа открыла в магазине: ${un.join(", ")}`, "ach"), 1200);
+    }
     if (b.spr === "ralina" && !P.lep) {
       giftRalina(true);
       G.hearts++;
@@ -346,7 +358,9 @@ export function bossDown() {
     P.towerBest = Math.max(P.towerBest, b.floor);
     quest("tower");
     if (P.towerBest > prev) {
-      const un = ITEMS.filter((i) => i.floor && i.floor > prev && i.floor <= P.towerBest).map((i) => i.name);
+      const un = ITEMS.filter((i) => i.floor && i.floor > prev && i.floor <= P.towerBest && !openedByBoss(i)).map(
+        (i) => i.name,
+      );
       if (un.length) setTimeout(() => toast(`Башня открыла в магазине: ${un.join(", ")}`, "ach"), 1200);
     }
     if (b.floor % 10 === 0) {
@@ -434,6 +448,8 @@ export function bossDown() {
       ${gift ? `<div class="gifts"><canvas id="gift-lep"></canvas><canvas id="gift-hat"></canvas></div><p class="reward">Подарки от Ралины: лепёшка с каймаком (+1 сердце навсегда) и татарский национальный костюм с тюбетейкой, уже на тебе!</p>${reward}${chest.item ? `<button class="link" id="btn-equip-new">Надеть ${esc(chest.item.name)}</button>` : ""}` : chestBox}
       <p>${G.kind === "tower" ? `Следующий этаж: ${b.floor + 1}` : `${unlockedNew ? "Открыт новый босс" : "Следующий босс"}: <b>${esc(nb.name)}</b>`}</p>
       <button class="btn primary" id="btn-next">Дальше</button>`;
+    paintEggDrop(ov, G.newEggs); // выпало яйцо (ui/screens/eggs.js)
+    G.newEggs = null;
     if (gift) {
       drawSprite($("gift-lep"), SPR.lep, PALS.lep);
       drawHero($("gift-hat"), {

@@ -276,6 +276,11 @@ exports[`магазин > питомцы: урон и умения 1`] = `
     "dmgPlus=5",
     "critMult=3.5",
   ],
+  [
+    "cactuspet",
+    "dmgPlus=2",
+    "prick=3",
+  ],
 ]
 `;
 
@@ -363,6 +368,7 @@ exports[`магазин > цены и уровни предметов 1`] = `
   "costume/spaceknight: 55000 lvl34 УЛЬТРА",
   "costume/wordlord: 100000 lvl42 УЛЬТРА",
   "costume/tatarc: 0 lvl1 ОБЫЧНЫЙ",
+  "pet/cactuspet: 0 lvl1 ОБЫЧНЫЙ",
 ]
 `;
 
@@ -395,6 +401,79 @@ exports[`магазин > цены прокачки 1`] = `
     320,
     960,
     4250,
+  ],
+}
+`;
+
+exports[`развитие > наборы: вещи и бонусы, потолок сердец 1`] = `
+{
+  "max": 2,
+  "sets": [
+    [
+      "knight",
+      "knight,steel,cape",
+      [
+        "3: +1 сердце",
+      ],
+    ],
+    [
+      "fire",
+      "firestaff,fireaura,firec",
+      [
+        "3: +1 сердце",
+      ],
+    ],
+    [
+      "cyber",
+      "cyber,visor,cyberninja,robodog,drone",
+      [
+        "3: +1 сердце",
+        "4: Супер-лай: первые 3 слова боя без подлянок",
+      ],
+    ],
+    [
+      "gold",
+      "goldsword,goldarmor,crown,goldc",
+      [
+        "3: +1 сердце",
+        "4: Золотой блеск",
+      ],
+    ],
+    [
+      "dragon",
+      "dragonblade,dragonarmor,dragonhelm,dragonwings,minidragon,darkdragon,dragonfire,dragonknight",
+      [
+        "3: +1 сердце",
+        "5: Дракон-питомец дышит огнём дважды",
+      ],
+    ],
+    [
+      "nova",
+      "novasword,supernova,supernovaaura",
+      [
+        "3: +1 сердце",
+      ],
+    ],
+    [
+      "galaxy",
+      "galaxy,galaxycrown,galaxyc",
+      [
+        "3: +1 сердце",
+      ],
+    ],
+  ],
+}
+`;
+
+exports[`развитие > рост питомцев и яйца 1`] = `
+{
+  "eggs": [
+    "cactuspet за «Кактус Колючка»: 50 ответов",
+  ],
+  "stages": [
+    "Малыш: 0 ответов, +0",
+    "Взрослый: 500 ответов, +1",
+    "Легенда: 2000 ответов, +2",
   ],
 }
 `;

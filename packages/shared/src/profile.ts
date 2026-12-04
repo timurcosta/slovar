@@ -146,6 +146,10 @@ export interface Profile {
   tot: Totals;
   ach: Record<string, number>;
   troph?: Record<string, number>;
+  /** Рост питомцев: id питомца → верных ответов, пока он надет (ступени — PET_STAGES в content/pets.js). */
+  petXp?: Record<string, number>;
+  /** Яйца: id питомца → верных ответов, пока яйцо греется (PET_EGGS). Вылупился — записи нет, питомец в owned. */
+  eggs?: Record<string, number>;
   daily: Daily | null;
   days: { last: string; streak: number; best?: number };
   day?: DayCounters | null;

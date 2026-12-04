@@ -3,6 +3,7 @@
 // сохранения проходят через них при каждой загрузке.
 import { BOSSES } from "../content/bosses.js";
 import { DEFAULT_EQUIP, ITEM, ITEMS } from "../content/items.js";
+import { PET_EGGS } from "../content/pets.js";
 import type { Equip, Profile, Slot } from "./types.ts";
 
 interface ItemInfo {
@@ -75,7 +76,25 @@ export function freshProfile(): Profile {
     tasks: {},
     hist: [],
     dlog: {},
+    petXp: {},
+    eggs: {},
   };
+}
+
+/**
+ * Яйца за первую победу над боссом (PET_EGGS): выдаёт те, что положены по P.beaten и ещё не выданы
+ * (нет ни яйца, ни питомца). Повторный вызов ничего не меняет. Возвращает id питомцев из новых яиц.
+ */
+export function grantEggs(p: Profile): string[] {
+  const got: string[] = [];
+  p.eggs = p.eggs || {};
+  for (const e of PET_EGGS as { pet: string; boss: string }[]) {
+    const i = bossNames.indexOf(e.boss);
+    if (i < 0 || !(p.beaten || []).includes(i) || p.owned[e.pet] || e.pet in p.eggs) continue;
+    p.eggs[e.pet] = 0;
+    got.push(e.pet);
+  }
+  return got;
 }
 
 /** Подарки Ралины за победу над первым боссом: лепёшка (+1 сердце), тюбетейка и татарский костюм. */
@@ -141,6 +160,13 @@ export function migrateProfile(stored: Partial<Profile> | null, legacyHero?: { x
   if (!P.dlog || typeof P.dlog !== "object" || Array.isArray(P.dlog)) P.dlog = {};
   P.tot = Object.assign(freshProfile().tot, P.tot);
   P.up = Object.assign({ str: 0, hp: 0, time: 0, gold: 0 }, P.up);
+
+  // рост питомцев и яйца (декабрь 2026): у старых сохранений их нет, битые заменяются пустыми
+  const isMap = (v: unknown) => !!v && typeof v === "object" && !Array.isArray(v);
+  if (!isMap(P.petXp)) P.petXp = {};
+  if (!isMap(P.eggs)) P.eggs = {};
+  // кто уже победил Кактуса Колючку, получает яйцо Кактусёнка при первом запуске
+  grantEggs(P);
 
   // котик Оскар заменён обычным котом, разница возвращается монетами
   if (P.owned && P.owned.oscar) {

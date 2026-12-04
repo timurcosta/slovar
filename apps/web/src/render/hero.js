@@ -3,12 +3,17 @@ import { LOOK_EYE, LOOK_FULLHELM, LOOK_HAIR, LOOK_MASKED, LOOK_NOSKIN, LOOK_SKIN
 import { PET_CAP, PET_PAL, PET_SPR, PET_SPR2 } from "../content/pets.js";
 import { AURA_COL, AURA_GLOWC, EPIC_AURA } from "../content/auras.js";
 import { COSTUMES, COSTUME_KEY } from "../content/costumes.js";
+import { setBonus } from "../content/sets.js";
 import { shadeHex } from "./color.js";
 // Внешность игрока по умолчанию задаёт игра (setLookSource в ui/herolook.js): render не читает профиль сам,
 // поэтому героя может нарисовать и кабинет, передав look в eq.
 const BASE_LOOK = { hair: "auto", skin: "auto", eye: "auto", style: "classic" };
 let lookSource = () => BASE_LOOK;
 export const setLookSource = (fn) => (lookSource = fn);
+// Ступень роста питомца (0 малыш, 1 взрослый, 2 легенда) так же: игра задаёт источник, кабинет передаёт eq.petLv.
+let petLvSource = () => 0;
+export const setPetLvSource = (fn) => (petLvSource = fn);
+const petLv = (eq) => eq.petLv ?? petLvSource(eq.pet) ?? 0;
 
 // guns and blasters are drawn level, the rest lean forward (see the weapon block)
 const LEVEL_WEAPONS = ["dualblaster", "railgun", "annihilator", "rocket", "blackhole", "blaster", "cannon"];
@@ -1093,10 +1098,32 @@ export function drawHero(cv, eq, wrap, fr = 0) {
   R(ox + 4, oy + 13, 2, 1, C.skin);
   x.translate(0, -breathe);
   // pet
-  paintPet(R, P, eq, fr, H);
+  const pet = paintPet(R, P, eq, fr, H);
   // whole-figure outline, classic pixel-art style
   outlineAll(x, CW, CH);
+  petGlow(x, CW, CH, pet, fr, TOP);
   x.setTransform(1, 0, 0, 1, LX, TOP);
+  // золотой набор целиком: по герою пробегают золотые искорки
+  if (setBonus(eq).shine)
+    [
+      [3, 6],
+      [26, 4],
+      [24, 17],
+      [5, 20],
+      [15, 1],
+      [12, 24],
+    ].forEach(([a, b], i) => {
+      const ph = (fr + i * 3) % 9;
+      if (ph > 2) return;
+      P(a, b, ph === 1 ? "#ffffff" : "#ffd23f");
+      if (ph === 1)
+        [
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1],
+        ].forEach(([dx, dy]) => P(a + dx, b + dy, "#ffd23f"));
+    });
   // aura: animated per type (fr = animation frame)
   if (AURA_COL[eq.aura]) {
     const cols = AURA_COL[eq.aura],
@@ -1215,8 +1242,23 @@ function paintPet(R, P, eq, fr, H) {
       if (pal[ch]) P(xx - 10, by + yy, pal[ch]);
     }),
   );
+  const lv = petLv(eq),
+    head = PET_CAP[eq.pet] && PET_CAP[eq.pet][Math.floor(fr / 3) % 2];
+  // питомец-легенда носит золотую корону
+  if (lv >= 2 && head) {
+    const [cx0, cy0, w] = head,
+      X = cx0 - 10,
+      Y = by + cy0,
+      mid = X + Math.floor((w - 1) / 2);
+    R(X, Y - 1, w, 1, "#ffd23f");
+    P(mid, Y - 1, "#e0304a");
+    P(X, Y - 2, "#ffd23f");
+    P(X + w - 1, Y - 2, "#ffd23f");
+    P(mid + (w > 4 ? 1 : 0), Y - 2, "#fff3a0");
+    return { rows, by, lv };
+  }
   // matching tubeteika for the pet, only while the hero wears one
-  const cap = eq.helmet === "tubeteika" && PET_CAP[eq.pet] && PET_CAP[eq.pet][Math.floor(fr / 3) % 2];
+  const cap = eq.helmet === "tubeteika" && head;
   if (cap) {
     const [cx0, cy0, w] = cap,
       X = cx0 - 10,
@@ -1231,6 +1273,34 @@ function paintPet(R, P, eq, fr, H) {
     R(X, Y, w, 1, "#ffd23f");
     P(X + w - 1, Y, "#c99a12");
   }
+  return { rows, by, lv };
+}
+/**
+ * Сияние выросшего питомца поверх контура: кольцо в 2 пикселях от спрайта, только на пустом месте холста.
+ * Взрослый — голубое ровное, легенда — золотое и мерцает. pet — что вернул paintPet (пиксель xx, yy питомца
+ * лежит на холсте в 1 + xx, TOP + by + yy — так в обоих холстах, героя и drawPet).
+ */
+function petGlow(x, CW, CH, pet, fr, TOP) {
+  if (!pet || !pet.lv) return;
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  const on = new Set();
+  pet.rows.forEach((r, yy) => [...r].forEach((ch, xx) => ch !== "." && on.add(`${1 + xx},${TOP + pet.by + yy}`)));
+  const d = x.getImageData(0, 0, CW, CH).data,
+    empty = (i, j) => i >= 0 && j >= 0 && i < CW && j < CH && d[(j * CW + i) * 4 + 3] === 0;
+  const near = (i, j, r) => {
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++)
+        if (Math.abs(dx) + Math.abs(dy) <= r && on.has(`${i + dx},${j + dy}`)) return true;
+    return false;
+  };
+  const gold = pet.lv >= 2;
+  for (let j = 0; j < CH; j++)
+    for (let i = 0; i < CW; i++) {
+      if (!empty(i, j) || near(i, j, 1) || !near(i, j, 2)) continue;
+      const tw = (i * 3 + j * 5 + fr) % 9;
+      x.fillStyle = gold ? (tw === 0 ? "#ffffff" : "rgba(255,210,63,.95)") : "rgba(150,232,255,.85)";
+      x.fillRect(i, j, 1, 1);
+    }
 }
 /** Тёмный контур 1px вокруг всего, что нарисовано на холсте. */
 function outlineAll(x, CW, CH) {
@@ -1296,6 +1366,7 @@ export function drawPet(cv, eq, fr = 0) {
     x.fillRect(a, b, w, h);
   };
   const P = (a, b, c) => R(a, b, 1, 1, c);
-  paintPet(R, P, eq, fr, H);
+  const pet = paintPet(R, P, eq, fr, H);
   outlineAll(x, CW, CH);
+  petGlow(x, CW, CH, pet, fr, TOP);
 }

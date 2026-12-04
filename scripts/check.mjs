@@ -280,6 +280,145 @@ const VETERAN = {
   },
   up: { str: 5, hp: 2, time: 1, gold: 1 },
   tot: { correct: 800, typed: 120, bosses: 40, flawless: 9, bought: 20, crits: 300 },
+  // Мини-дракон уже «Взрослый» (500+ верных с ним): голубое сияние в бою, на главной и в кабинете
+  petXp: { minidragon: 640, cat: 120 },
+};
+// середина (как Саша): кампания пройдена до Тени Короля, башня 5 — вещи с этажом 10–15 открыла Тень.
+// Надеты наборы «Золотой» 3/4 и «Драконий» 3/7 (+2 сердца), Мини-дракон — легенда в короне.
+const SASHA = {
+  name: "Саша",
+  xp: 28000,
+  coins: 12000,
+  rv: 3,
+  xpv: 2,
+  storySeen: 1,
+  lep: 1,
+  towerBest: 5,
+  best: 700,
+  bestStreak: 18,
+  unlocked: 36,
+  beaten: Array.from({ length: 37 }, (_, i) => i),
+  owned: Object.fromEntries(
+    [
+      "ruler",
+      "pen",
+      "blaster",
+      "lasersword",
+      "hammer",
+      "goldsword",
+      "rocket",
+      "steel",
+      "cyber",
+      "goldarmor",
+      "knight",
+      "visor",
+      "crown",
+      "tubeteika",
+      "tatarc",
+      "cape",
+      "wings",
+      "jetpack",
+      "dragonwings",
+      "cat",
+      "robodog",
+      "minidragon",
+      "drone",
+      "sparks",
+      "storm",
+      "galaxy",
+      "ninja",
+      "cyberninja",
+      "dragonknight",
+      "goldc",
+      "cactuspet",
+    ].map((id) => [id, 1]),
+  ),
+  equip: {
+    weapon: "goldsword",
+    armor: "goldarmor",
+    helmet: "crown",
+    back: "dragonwings",
+    pet: "minidragon",
+    aura: "storm",
+    costume: "dragonknight",
+  },
+  up: { str: 6, hp: 2, time: 2, gold: 3 },
+  tot: { correct: 4200, typed: 300, bosses: 120, flawless: 20, bought: 30, crits: 900 },
+  petXp: { minidragon: 2100, cat: 520 },
+};
+/** Экраны Саши: главная с наборами и легендой, лавка с вещами, открытыми Тенью Короля. */
+async function sashaScreens(p, shot, { expect }, full = true) {
+  await enter(p, shot);
+  await tick(p, 1100);
+  await shot("01-home");
+  expect(
+    (await p.textContent("#home-perks")).includes("Набор «Золотой» 3/4") &&
+      (await p.textContent("#home-perks")).includes("Набор «Драконий» 3/7"),
+    "на главной не видно наборов",
+  );
+  expect((await p.textContent("#home-grow")).includes("Легенда"), "Мини-дракон не легенда");
+  await p.click("#btn-shop");
+  await tick(p);
+  await p.click('#tabs .tab[data-s="costume"]');
+  await tick(p);
+  await p.evaluate(() => document.querySelector('#items [data-try="alienc"]').scrollIntoView({ block: "center" }));
+  await tick(p);
+  await shot("02-shop-costume");
+  expect(
+    (await p.textContent('#items [data-try="alienc"]')).includes("Купить"),
+    "Пришелец не открылся победой над Тенью",
+  );
+  if (!full) return;
+  await p.locator('#items [data-try="alienc"]').click({ position: { x: 20, y: 20 } });
+  await tick(p);
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await shot("02b-shop-try-alien");
+  await p.click('#tabs .tab[data-s="helmet"]');
+  await tick(p);
+  await p.locator('#items [data-try="dragonhelm"]').click({ position: { x: 20, y: 20 } });
+  await tick(p);
+  await shot("03-shop-helmet-dragon", [], { fullPage: true });
+  expect((await p.textContent("#keeper-say")).includes("Драконий"), "Котофей молчит про набор");
+  // закрытая вещь выше 15 этажа: пока только башня (боссов миров ещё нет)
+  expect((await p.textContent('#items [data-try="spacehelm"]')).includes("Башня: 25 этаж"), "надпись замка");
+  // надел Золотой костюм: «Золотой» 4/4 — золотой блеск
+  await p.click('#tabs .tab[data-s="costume"]');
+  await tick(p);
+  await p.click('#items [data-eq="goldc"]');
+  await tick(p);
+  await p.evaluate(() => window.scrollTo(0, 0));
+  await shot("04-shop-gold-set");
+  expect((await p.textContent("#shop-perks")).includes("Золотой блеск"), "набор «Золотой» 4/4 не собрался");
+  await p.click("#btn-shop-back");
+  await tick(p, 600);
+  await shot("05-home-gold");
+  await p.click("#map .bcard[data-i='36']");
+  await tick(p);
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  await p.click("#opt0");
+  await tick(p, 2500);
+  await shot("06-fight-legend");
+}
+/** Новичок, у которого 49 из 50 в яйце и Оскар в шаге от «Взрослого»: один верный ответ — трещина и рост. */
+const HATCH_KID = {
+  name: "Тест",
+  profile: {
+    name: "Тест",
+    xp: 3000,
+    coins: 300,
+    rv: 3,
+    xpv: 2,
+    storySeen: 1,
+    lep: 1,
+    unlocked: 7,
+    beaten: [0, 1, 2, 3, 4, 5, 6],
+    owned: { cat: 1, tubeteika: 1, tatarc: 1 },
+    equip: { pet: "cat", helmet: "tubeteika", costume: "tatarc" },
+    petXp: { cat: 499 },
+    eggs: { cactuspet: 49 },
+  },
+  settings: { answer: "pick", words: "custom", customWords: TASK_WORDS.join("\n") },
 };
 // журнал боёв прокачанного ученика (Profile.hist, dlog): несколько дней до NOW, разные бои, ошибки и выученные слова
 const DAY_MS = 86400000;
@@ -955,6 +1094,101 @@ const SCENARIOS = [
         await hit(`pet-${pet}`, [550, 200, 250]);
         await quit();
       }
+    },
+  },
+  {
+    // середина: Тень Короля открыла вещи 10–15 этажей, наборы на герое, питомец-легенда
+    name: "sasha",
+    kid: { name: "Саша", code: "SAS234", profile: SASHA },
+    run: (p, shot, o) => sashaScreens(p, shot, o),
+  },
+  {
+    name: "sasha-small",
+    kid: { name: "Саша", code: "SAS234", profile: SASHA },
+    viewport: { width: 360, height: 640 },
+    run: (p, shot, o) => sashaScreens(p, shot, o, false),
+  },
+  {
+    // первая победа над Кактусом Колючкой: выпадает яйцо, на главной оно греется (Сила 99 — с одного удара)
+    name: "egg",
+    kid: {
+      name: "Тест",
+      profile: {
+        ...HATCH_KID.profile,
+        unlocked: 6,
+        beaten: [0, 1, 2, 3, 4, 5],
+        eggs: {},
+        petXp: { cat: 30 },
+        up: { str: 99, hp: 0, time: 0, gold: 0 },
+      },
+    },
+    run: async (p, shot, { expect }) => {
+      await enter(p);
+      await tick(p, 1100);
+      await p.click("#map .bcard[data-i='6']");
+      await tick(p);
+      await p.click("#btn-fight");
+      await tick(p, 800);
+      const dead = async () => (await p.locator("#boss-cv.shattered").count()) > 0;
+      for (let i = 0; i < 8 && !(await dead()); i++) {
+        await p.click("#opt0");
+        for (let t = 0; t < 30 && !(await dead()); t++) await tick(p, 100);
+      }
+      await tick(p, 1300);
+      await p.locator(".eggdrop").scrollIntoViewIfNeeded();
+      await shot("01-victory-egg");
+      expect(await p.locator("#boss-over .eggdrop canvas").count(), "на экране победы нет яйца");
+      await p.click("#btn-quit");
+      await tick(p, 1100);
+      await shot("02-home-egg");
+      expect((await p.textContent("#home-grow")).includes("0 из 50"), "на главной нет яйца 0 из 50");
+    },
+  },
+  {
+    // яйцо 49/50 и Оскар 499/500: верный ответ — «Яйцо треснуло!» и «Взрослый», на главной вылупление;
+    // Кактусёнок в бою колет босса, который ударил героя
+    name: "hatch",
+    kid: HATCH_KID,
+    run: async (p, shot, { expect }) => {
+      await enter(p);
+      await tick(p, 1100);
+      await shot("01-home");
+      await p.click("#btn-campaign");
+      await tick(p);
+      await p.click("#btn-fight");
+      await tick(p, 800);
+      await answerTask(p, true);
+      await tick(p, 1500);
+      await shot("02-fight-grow");
+      await p.click("#btn-quit");
+      await tick(p, 1200);
+      expect(await p.locator("#hatch:not([hidden])").count(), "не открылось окно вылупления");
+      await shot("03-hatch-egg");
+      await p.click("#btn-hatch");
+      await tick(p, 700);
+      await shot("04-hatched");
+      await p.click("#btn-hatch-wear");
+      await tick(p, 600);
+      await shot("05-home-cactus");
+      const prof = await p.evaluate(() => JSON.parse(localStorage.getItem("sb2_profile")));
+      expect(
+        prof.owned.cactuspet === 1 && !("cactuspet" in prof.eggs) && prof.equip.pet === "cactuspet",
+        "Кактусёнок не вылупился",
+      );
+      expect(prof.petXp.cat === 500, `Оскар: ${prof.petXp.cat} ответов вместо 500`);
+      await p.click("#btn-shop");
+      await tick(p);
+      await p.click('#tabs .tab[data-s="pet"]');
+      await tick(p);
+      await shot("06-shop-pet");
+      await p.click("#btn-shop-back");
+      await p.click("#btn-campaign");
+      await tick(p);
+      await p.click("#btn-fight");
+      await tick(p, 800);
+      await answerTask(p, false);
+      await tick(p, 1300);
+      await shot("07-prick");
     },
   },
   // маленький телефон (iPhone SE и узкие Android): всё должно влезать по ширине

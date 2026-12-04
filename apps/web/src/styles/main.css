@@ -4565,3 +4565,139 @@ body.on-title .sheet::before {
     animation: none;
   }
 }
+
+/* ---------- развитие: наборы, яйца, рост питомца (ui/screens/eggs.js) ---------- */
+.chip.set {
+  background: var(--paper);
+  border-style: dashed;
+  white-space: normal;
+}
+.chip.set.on {
+  border-style: solid;
+  background: #d8f3dc;
+}
+.grow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.grow[hidden] {
+  display: none;
+}
+.grow-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 3px;
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--ink-soft);
+}
+.grow-row > span,
+.grow-row > .gbar {
+  grid-column: 2;
+}
+.grow-row.solo > span,
+.grow-row.solo > .gbar {
+  grid-column: 1 / -1;
+}
+.grow-row b {
+  color: var(--ink);
+}
+.herocard .grow-row canvas {
+  grid-row: span 2;
+  width: 28px;
+  height: auto;
+  image-rendering: pixelated;
+}
+.grow-row .gbar {
+  display: block;
+  height: 8px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  position: relative;
+  overflow: hidden;
+}
+.grow-row .gbar em {
+  position: absolute;
+  inset: 0;
+  background: var(--ok);
+  transform-origin: left;
+}
+.grow-row.ready canvas,
+#hatch-egg.wobble {
+  animation: eggWobble 0.9s ease-in-out infinite;
+}
+.eggdrop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.eggdrop canvas {
+  width: 40px;
+  height: auto;
+  flex: none;
+  image-rendering: pixelated;
+}
+.eggdrop p {
+  margin: 0;
+}
+.hatch {
+  text-align: center;
+}
+.hatch-stage {
+  display: grid;
+  place-items: center;
+  min-height: 150px;
+}
+#hatch-egg,
+#hatch-pet {
+  image-rendering: pixelated;
+  height: 140px;
+  width: auto;
+}
+#hatch-pet.born {
+  animation: petBorn 0.6s ease-out;
+}
+.shop-set {
+  font-size: 11px;
+  font-weight: 900;
+  color: #23894a;
+}
+@keyframes eggWobble {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-8deg);
+  }
+  40% {
+    transform: rotate(7deg);
+  }
+  60% {
+    transform: rotate(-4deg);
+  }
+}
+@keyframes petBorn {
+  0% {
+    transform: scale(0.3) translateY(30%);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grow-row.ready canvas,
+  #hatch-egg.wobble,
+  #hatch-pet.born {
+    animation: none;
+  }
+}

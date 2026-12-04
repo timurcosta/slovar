@@ -25,6 +25,7 @@ import {
 } from "./report.ts";
 import { renderTasksTab, setPrefill, tasksSummary } from "./tasks.ts";
 import { drawHero } from "../render/hero.js";
+import { petStage } from "../content/pets.js";
 import { renderHistoryTab } from "./history.ts";
 import { heroInfo } from "./hero.ts";
 import { accessHTML, bindAccess, renderSettingsTab } from "./settings.ts";
@@ -323,7 +324,11 @@ function animateHero(p: NonNullable<Student["profile"]>) {
   const cv = document.getElementById("thero-cv") as HTMLCanvasElement | null,
     wrap = document.getElementById("thero-aura");
   if (!cv) return;
-  const eq = { ...p.equip, look: { hair: "auto", skin: "auto", eye: "auto", style: "classic", ...(p.look || {}) } };
+  const eq = {
+    ...p.equip,
+    look: { hair: "auto", skin: "auto", eye: "auto", style: "classic", ...(p.look || {}) },
+    petLv: petStage(p.petXp?.[p.equip.pet]),
+  };
   let fr = 0;
   drawHero(cv, eq, wrap, fr);
   if (matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;

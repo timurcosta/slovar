@@ -2,6 +2,23 @@
 
 // second animation frame for each pet: blink, tail wag, wing flap, propellers
 export const PET_SPR2 = {
+  cactuspet: `
+......FF...
+.....FfF...
+.....F.....
+....LGGG...
+...LGGGGG..
+.S.LGGGGGS.
+...GEWGEW..
+G..GGGGGG..
+G.SGGMMGG.G
+GGGgGGGgGGG
+...gGGGgGS.
+...GGGGGG..
+..RRRRRRRR.
+...PPPPPP..
+...PpPPpP..
+....PPPP...`,
   cat: `
 ..E.....E...
 ..EE...EE...
@@ -111,6 +128,23 @@ TTG.GGGGGGYY......
 .....HH...HH......`,
 };
 export const PET_SPR = {
+  cactuspet: `
+.....FF....
+....FfF....
+.....F.....
+....LGGG...
+...LGGGGG..
+.S.LGGGGGS.
+...GEWGEW..
+G..GGGGGG..
+G.SGGMMGG.G
+GGGgGGGgGGG
+...gGGGgGS.
+...GGGGGG..
+..RRRRRRRR.
+...PPPPPP..
+...PpPPpP..
+....PPPP...`,
   cat: `
 ..E.....E...
 ..EE...EE...
@@ -220,6 +254,20 @@ TTG.GGGGGGYY......
 .....HH...HH......`,
 };
 export const PET_PAL = {
+  cactuspet: {
+    G: "#3fa34d",
+    g: "#2b7a36",
+    L: "#8ee07a",
+    S: "#f2eecb",
+    E: "#141a33",
+    W: "#ffffff",
+    M: "#e8607a",
+    F: "#ff7ab0",
+    f: "#ffd23f",
+    R: "#e0844f",
+    P: "#c0602f",
+    p: "#8a3e1e",
+  },
   cat: {
     L: "#d8d2dc",
     F: "#c9c2d2",
@@ -287,6 +335,10 @@ export const PET_PAL = {
 };
 // where each pet's head is, per animation frame: [left x, band row, width] in sprite pixels
 export const PET_CAP = {
+  cactuspet: [
+    [4, 3, 4],
+    [4, 3, 4],
+  ],
   cat: [
     [3, 2, 5],
     [3, 2, 5],
@@ -321,6 +373,7 @@ export const PET_CAP = {
   ],
 };
 export const PET_ATK = {
+  cactuspet: "needles",
   cat: "pounce",
   robodog: "bite",
   minidragon: "breath",
@@ -335,3 +388,23 @@ export const BREATH = {
   darkdragon: ["#ffb0f0", "#ff4fd8"],
   stardragon: ["#ffffff", "#45d1e6"],
 };
+
+// ---------- рост питомцев и яйца ----------
+
+/** Ступени роста питомца: сколько верных ответов с ним надето, бонус к урону питомца (в мелких числах, ×10 на экране). */
+export const PET_STAGES = [
+  { name: "Малыш", at: 0, dmg: 0 },
+  { name: "Взрослый", at: 500, dmg: 1, to: "взрослого" },
+  { name: "Легенда", at: 2000, dmg: 2, to: "легенды" },
+];
+/** Ступень по числу верных ответов: 0 — малыш, 1 — взрослый, 2 — легенда. */
+export const petStage = (n = 0) => PET_STAGES.reduce((s, st, i) => (n >= st.at ? i : s), 0);
+
+/**
+ * Яйца: за первую победу над боссом (по имени) — яйцо, оно вылупляется за need верных ответов.
+ * Новое яйцо — одна запись. egg — цвета скорлупы: фон, пятна, тень.
+ */
+export const PET_EGGS = [
+  { pet: "cactuspet", boss: "Кактус Колючка", need: 50, egg: ["#e9f5d0", "#5fbf5a", "#b5cf98"] },
+];
+export const EGG_OF = Object.fromEntries(PET_EGGS.map((e) => [e.pet, e]));

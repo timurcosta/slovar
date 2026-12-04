@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOSSES, towerBoss } from "../src/content/bosses.js";
 import { ITEMS, RARITY, UPGRADES, upCost } from "../src/content/items.js";
 import { MAXL, levelOf } from "../src/progress/levels.ts";
+import { PET_EGGS, PET_STAGES } from "../src/content/pets.js";
+import { SETS, SET_HEARTS_MAX } from "../src/content/sets.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -42,7 +44,7 @@ describe("магазин", () => {
   });
 
   it("питомцы: урон и умения", () => {
-    const keys = ["dmgPlus", "critMult", "heal8", "heal6", "heal5", "drone", "guard5", "coinMul"];
+    const keys = ["dmgPlus", "critMult", "heal8", "heal6", "heal5", "drone", "guard5", "coinMul", "prick"];
     expect(
       ITEMS.filter((i) => i.slot === "pet").map((i) => [i.id, ...keys.filter((k) => i[k]).map((k) => `${k}=${i[k]}`)]),
     ).toMatchSnapshot();
@@ -52,5 +54,21 @@ describe("магазин", () => {
     expect(
       ITEMS.map((i) => `${i.slot}/${i.id}: ${i.price} lvl${i.lvl ?? "-"} ${RARITY(i.price)[0]}`),
     ).toMatchSnapshot();
+  });
+});
+
+describe("развитие", () => {
+  it("наборы: вещи и бонусы, потолок сердец", () => {
+    expect({
+      max: SET_HEARTS_MAX,
+      sets: SETS.map((s) => [s.id, s.items.join(","), s.tiers.map((t) => `${t.n}: ${t.text}`)]),
+    }).toMatchSnapshot();
+  });
+
+  it("рост питомцев и яйца", () => {
+    expect({
+      stages: PET_STAGES.map((s) => `${s.name}: ${s.at} ответов, +${s.dmg}`),
+      eggs: PET_EGGS.map((e) => `${e.pet} за «${e.boss}»: ${e.need} ответов`),
+    }).toMatchSnapshot();
   });
 });

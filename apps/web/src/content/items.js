@@ -609,6 +609,19 @@ export const ITEMS = [
     lvl: 1,
     perk: "Подарок Ралины: вышитая рубаха, бархатный камзол и ичиги",
   },
+  // из яйца (PET_EGGS в content/pets.js): не продаётся, вылупляется за верные ответы
+  {
+    id: "cactuspet",
+    slot: "pet",
+    name: "Кактусёнок",
+    price: 0,
+    gift: true,
+    egg: true,
+    lvl: 1,
+    dmgPlus: 2,
+    prick: 3,
+    perk: "Урон 20. Колючий: когда босс бьёт тебя, колет его на 30",
+  },
 ];
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 export const RARITY = (p) =>

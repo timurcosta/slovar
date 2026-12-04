@@ -39,6 +39,7 @@ import {
 } from "./effects.js";
 import * as vfx from "./vfx.js";
 import { diffMul } from "./difficulty.js";
+import { growOnCorrect, growOnMiss } from "./growth.js";
 import { TASK_U, guardianGone, guardianLeaves, taskHit, taskMiss, taskNext } from "./task.js";
 
 export function clearRound() {
@@ -1153,6 +1154,7 @@ function resolve(ok, timeout) {
     const petAt = petRun ? petStartAt(delay) : delay + 140,
       petHit = petAt + petHitDelay();
     if (!blocked) later(petAttack, petAt);
+    growOnCorrect(petHit); // питомец растёт, яйца греются (battle/growth.js)
     later(() => {
       if (blocked) {
         // щит на боссе разлетается: видно, что удар не пропал, а сломал защиту
@@ -1390,6 +1392,7 @@ function resolve(ok, timeout) {
         replay(bossCv, "hit");
       }, hitAt + 120);
     }
+    growOnMiss(outcome, hitAt); // Кактусёнок колется, супер-лай (battle/growth.js)
     addCharge();
     renderHUD();
     save();

@@ -4,6 +4,7 @@ import { BREATH, PET_ATK } from "../content/pets.js";
 import { ATTACK } from "../content/bosses.js";
 import { drawHero, petMouth } from "../render/hero.js";
 import { P } from "../state/profile.ts";
+import { gear } from "../progress/gear.js";
 import { sfx, tone } from "../audio/sfx.js";
 import { bossCv, drawFighters, heroCv, petCv } from "./hud.js";
 import { G } from "./run.js";
@@ -157,7 +158,8 @@ function swing(style, dash, glow, hold = 0) {
 }
 /** Питомец ближнего боя: сам добегает (допрыгивает, долетает) до босса. */
 export const petRunsIn = () => ["pounce", "bite", "swoop"].includes(PET_ATK[P.equip.pet]);
-const PET_HIT = { pounce: 320, bite: 320, breath: 330, laser: 160, shell: 300, swoop: 300 };
+const PET_HIT = { pounce: 320, bite: 320, breath: 330, laser: 160, shell: 300, swoop: 300, needles: 260 };
+const CACTUS = ["#f2eecb", "#8ee07a", "#3fa34d"];
 /** Через сколько мс после старта атаки питомец попадает по боссу. */
 export const petHitDelay = () => PET_HIT[PET_ATK[P.equip.pet]] || 300;
 /** Залп дрона (каждый 4-й ответ): мощный лазер из самого дрона. */
@@ -216,12 +218,20 @@ export function petAttack() {
   if (kind === "breath") {
     sfx.roar();
     const from = [mouth[0] + fly, mouth[1] - (fly ? 4 : 0)];
-    vfx.pfx(fireBreath, from, {
-      ...vfx.aim(from, at),
-      palette: vfx.shades(BREATH[pet][1]),
-      until: 0.45,
-      delay: fly ? 200 : 100,
-    });
+    // драконий набор (5 вещей): вторая струя следом за первой
+    (gear().breath2 ? [0, 230] : [0]).forEach((d) =>
+      vfx.pfx(fireBreath, from, {
+        ...vfx.aim(from, at),
+        palette: vfx.shades(BREATH[pet][d ? 0 : 1]),
+        until: 0.45,
+        delay: (fly ? 200 : 100) + d,
+      }),
+    );
+  }
+  if (kind === "needles") {
+    replay(petCv, "pa-shell");
+    sfx.whoosh(false);
+    vfx.needles(mouth, at, CACTUS, 3);
   }
   if (kind === "laser") {
     sfx.beep();
@@ -253,6 +263,16 @@ function spark(at, col, delay = 0, flip = false) {
 function heroFeet() {
   const h = rel(heroCv);
   return [h.x + h.w * 0.6, h.y + h.h * 0.97];
+}
+/** Кактусёнок колет босса, который только что ударил героя: иголки из питомца. */
+export function petPrick() {
+  if (!G || petCv.hidden) return;
+  const p = rel(petCv),
+    b = rel(bossCv),
+    m = petMouth(P.equip.pet);
+  replay(petCv, "pa-shell");
+  sfx.whoosh(false);
+  vfx.needles([p.x + p.w * m.x, p.y + p.h * m.y], [b.x + b.w * 0.45, b.y + b.h * 0.6], CACTUS, 5);
 }
 /** Щит героя отбивает удар в точке at (перед героем). */
 export function guardFx(at, delay = 0) {
