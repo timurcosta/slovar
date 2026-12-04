@@ -611,7 +611,7 @@ const ACT2_STATS = {
   помидор: { right: 4, wrong: 2, streak: 2, last: wordAt(1, "16:05"), lastWrong: wordAt(6, "16:05") },
 };
 const ACT2_STORAGE = { sb_settings: { words: "custom" }, sb_custom: ACT2_WORDS.join("\n") };
-// кампания пройдена до Тени (сохранение до Акта 2, rv 3); Сила 120 — Тень падает с одного удара
+// кампания пройдена до Тени (сохранение до Акта 2, rv 3); Сила 120 — Тень падает за несколько ударов
 const ACT2_KID = {
   name: "Тест",
   profile: {
@@ -636,6 +636,9 @@ async function until(p, sel, ms = 20000) {
 }
 /** Верный (или неверный) ответ на слово из ACT2_WORDS: и кнопкой, и вписав слово. */
 async function act2Answer(p, right = true) {
+  // кнопки и поле закрыты, пока летит удар или босс превращается: часы стоят, поэтому ждём тиками
+  for (let t = 0; t < 60 && !(await has(p, "#opt0:not([disabled]):visible, #type-go:not([disabled]):visible")); t++)
+    await tick(p, 100);
   if (await p.locator("#typer").isVisible()) {
     const w = await p.evaluate((right) => {
       const el = document.getElementById("word").cloneNode(true);
@@ -673,7 +676,7 @@ async function act2Gallery(p) {
   await p.click("#btn-quit");
   await tick(p, 600);
 }
-/** Тень → «Акт 1 пройден» → комикс → Верблюд; Караван и Самум пальцем, мышью и клавишей, в обоих режимах. */
+/** Тень → «Акт 1 пройден» → комикс → Верблюд; Караван пальцем и клавишей, в обоих режимах. */
 async function act2(p, shot, { expect }) {
   await enter(p);
   await tick(p, 1100);
@@ -683,9 +686,12 @@ async function act2(p, shot, { expect }) {
   await act2Boss(p, 36);
   await p.click("#btn-fight");
   await tick(p, 800);
-  await act2Answer(p);
-  for (let t = 0; t < 40 && !(await has(p, "#btn-next")); t++) await tick(p, 100);
+  for (let n = 0; n < 30 && !(await has(p, "#boss-cv.shattered")); n++) {
+    await act2Answer(p);
+    for (let t = 0; t < 26 && !(await has(p, "#boss-cv.shattered")); t++) await tick(p, 100);
+  }
   await tick(p, 1300);
+  await p.locator("#btn-next").scrollIntoViewIfNeeded();
   await shot("02-act1-done");
   await p.click("#btn-next");
   await tick(p, 500);
@@ -718,24 +724,41 @@ async function act2(p, shot, { expect }) {
   await tick(p, 100);
   expect(!(await has(p, "#word.caravan")), "свисток клавишей не остановил караван");
   expect(!(await has(p, "#opts .okb, #opts .badb")), "клавиша свистка ушла в ответ");
+  // «Пишу сам»: караван и песок над полем ввода
+  await setPlay(p, "type");
+  await act2Boss(p, 37);
+  await p.click("#btn-fight");
+  await until(p, "#word.caravan");
+  await tick(p, 300);
+  await shot("11-caravan-type");
+  await p.keyboard.press("k"); // свисток, и буква печатается в поле
+  await tick(p, 100);
+  expect(!(await has(p, "#word.caravan")), "в «Пишу сам» клавиша не свистнула");
+  await setPlay(p, "pick");
+}
+/** Мир 1 открыт: Самум (мышь, клавиша, три нажатия, «Пишу сам»), Сфинкс (Экзамен, прощение, форма, победа), все боссы мира крупно. */
+async function act2Sphinx(p, shot, { expect }) {
+  await enter(p);
+  await tick(p, 1100);
+  await shot("01-home");
   // Самум: держать мышь на песке 0.7 с, держать клавишу, три нажатия
   await act2Boss(p, 38);
-  await shot("07-scorpion-intro");
+  await shot("02-scorpion-intro");
   await p.click("#btn-fight");
   await until(p, ".sandcover");
   await tick(p, 400);
   expect(await has(p, "#rage-wrap.held"), "под песком часы не стоят");
-  await shot("08-sand");
+  await shot("03-sand");
   const box = await p.locator(".sandcover").boundingBox();
   await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await p.mouse.down();
   await tick(p, 350);
-  await shot("09-sand-hold");
+  await shot("04-sand-hold");
   await tick(p, 450);
   await p.mouse.up();
   await tick(p, 100);
   expect(!(await has(p, ".sandcover:not(.blown)")), "удержание не сдуло песок");
-  await shot("10-sand-blown");
+  await shot("05-sand-blown");
   await act2Answer(p);
   await tick(p, 2500);
   await act2Answer(p);
@@ -755,34 +778,18 @@ async function act2(p, shot, { expect }) {
     await tick(p, 80);
   }
   expect(!(await has(p, ".sandcover:not(.blown)")), "три нажатия не сдули песок");
-  // «Пишу сам»: караван и песок над полем ввода
+  // «Пишу сам»: песок над полем ввода
   await setPlay(p, "type");
-  await act2Boss(p, 37);
-  await p.click("#btn-fight");
-  await until(p, "#word.caravan");
-  await tick(p, 300);
-  await shot("11-caravan-type");
-  await p.keyboard.press("к"); // свисток, и буква печатается в поле
-  await tick(p, 100);
-  expect(!(await has(p, "#word.caravan")), "в «Пишу сам» клавиша не свистнула");
   await act2Boss(p, 38);
   await p.click("#btn-fight");
   await until(p, ".sandcover");
   await tick(p, 300);
-  await shot("12-sand-type");
-  await setPlay(p, "pick");
-}
-/** Мир 1 открыт: Сфинкс (Экзамен, прощение, форма, победа) и все боссы мира крупно. */
-async function act2Sphinx(p, shot, { expect }) {
-  await enter(p);
-  await tick(p, 1100);
-  await shot("01-home");
-  await setPlay(p, "type");
+  await shot("06-sand-type");
   await act2Boss(p, 46);
-  await shot("02-sphinx-intro");
+  await shot("10-sphinx-intro");
   await p.click("#btn-fight");
   await tick(p, 800);
-  await shot("03-sphinx-seals");
+  await shot("11-sphinx-seals");
   // третий вопрос — Экзамен: ошибка в «Пишу сам» прощается, дальше выбор из двух букв
   for (let n = 0; n < 2; n++) {
     await act2Answer(p);
@@ -791,13 +798,13 @@ async function act2Sphinx(p, shot, { expect }) {
   await act2Answer(p, false);
   await tick(p, 300);
   expect((await p.textContent("#feedback")).includes("Подумай ещё"), "ошибку на слове Экзамена не простили");
-  await shot("04-exam-forgive");
+  await shot("12-exam-forgive");
   await tick(p, 1300);
   expect(await p.locator("#opts").isVisible(), "после прощения нет выбора из двух букв");
-  await shot("05-exam-pick");
+  await shot("13-exam-pick");
   await act2Answer(p);
   await tick(p, 900);
-  await shot("06-exam-seal");
+  await shot("14-exam-seal");
   await tick(p, 1600);
   // дальше бой до второй формы и до победы
   for (let n = 0; n < 40 && !(await has(p, "#boss-wrap.form2")); n++) {
@@ -806,16 +813,16 @@ async function act2Sphinx(p, shot, { expect }) {
   }
   expect(await has(p, "#boss-wrap.form2"), "Сфинкс не превратился");
   await tick(p, 1200);
-  await shot("07-sphinx-golden");
+  await shot("15-sphinx-golden");
   for (let n = 0; n < 40 && !(await has(p, "#boss-cv.shattered")); n++) {
     await act2Answer(p);
     for (let t = 0; t < 26 && !(await has(p, "#boss-cv.shattered")); t++) await tick(p, 100);
   }
   expect(await has(p, "#boss-cv.shattered"), "Сфинкс не побеждён");
   await tick(p, 1300);
-  await shot("08-sphinx-victory");
+  await shot("16-sphinx-victory");
   await tick(p, 1000);
-  await shot("09-sphinx-chest");
+  await shot("17-sphinx-chest");
   await p.click("#btn-next");
   await tick(p, 600);
   await setPlay(p, "pick");

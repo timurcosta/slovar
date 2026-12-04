@@ -257,6 +257,7 @@ export function startBoss(b) {
   // Акт 2: пол жизней по урону героя — сильный герой не убивает босса за 4–5 ответов (награда от этого не растёт)
   if (G.kind === "campaign" && !G.sandbox && b.floorK) b = { ...b, hp: hpFloor(b, g.dmg) };
   G.boss = b;
+  G.name0 = b.name; // имя до превращения: по нему лор победы (форма меняет имя)
   G.scene = arenaOf(b, G.kind);
   G.forms = b.forms || FORMS[b.name] || [];
   G.formN = 0;
@@ -483,7 +484,7 @@ export function bossDown() {
     confetti(lastCampaign ? 260 : 150, lastCampaign ? 3600 : 2600);
     if (lastCampaign) {
       // финал Акта 2: перо, сундук и яйцо видно, пока ребёнок сам не нажмёт «Дальше»
-      ov.innerHTML = `${cheer}<p>${esc(b.name)} ${defeatedWord(b)}!</p>${WIN_LORE[b.name] ? `<p class="lore">${loreText(WIN_LORE[b.name])}</p>` : ""}${chestBox}<p><b>Акт 2 пройден!</b> Дальше ждёт Башня.</p>
+      ov.innerHTML = `${cheer}<p>${esc(b.name)} ${defeatedWord(b)}!</p>${WIN_LORE[G.name0] ? `<p class="lore">${loreText(WIN_LORE[G.name0])}</p>` : ""}${chestBox}<p><b>Акт 2 пройден!</b> Дальше ждёт Башня.</p>
         <button class="btn primary" id="btn-next">Дальше</button>`;
       openChest(chest, tier, reward);
       paintEggDrop(ov, G.newEggs);
@@ -502,7 +503,7 @@ export function bossDown() {
           : "Ты прошёл все открытые земли! Новый мир уже в пути.";
     const gift = G.gotGift;
     G.gotGift = false;
-    ov.innerHTML = `${cheer}<p>${esc(b.name)} ${defeatedWord(b)}!</p>${G.kind !== "tower" && WIN_LORE[b.name] ? `<p class="lore">${loreText(WIN_LORE[b.name])}</p>` : ""}
+    ov.innerHTML = `${cheer}<p>${esc(b.name)} ${defeatedWord(b)}!</p>${G.kind !== "tower" && WIN_LORE[G.name0] ? `<p class="lore">${loreText(WIN_LORE[G.name0])}</p>` : ""}
       ${gift ? `<div class="gifts"><canvas id="gift-lep"></canvas><canvas id="gift-hat"></canvas></div><p class="reward">Подарки от Ралины: лепёшка с каймаком (+1 сердце навсегда) и татарский национальный костюм с тюбетейкой, уже на тебе!</p>${reward}${chest.item ? `<button class="link" id="btn-equip-new">Надеть ${esc(chest.item.name)}</button>` : ""}` : chestBox}
       <p>${nextLine}</p>
       <button class="btn primary" id="btn-next">${nb || G.kind === "tower" ? "Дальше" : "На главную"}</button>`;

@@ -1208,6 +1208,7 @@ function forgive(e) {
   logAnswer(e.word, false, stat(e.word, "wrong", true));
   G.mistakes[e.word] = (G.mistakes[e.word] || 0) + 1;
   renderTyped(null);
+  $("type-in").value = ""; // своё слово с ошибкой не оставляем на виду
   const fb = $("feedback");
   fb.className = "feedback";
   fb.innerHTML =

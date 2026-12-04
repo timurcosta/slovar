@@ -13,12 +13,17 @@
 .word .syl .calf {
   position: absolute;
   left: 50%;
-  bottom: -10px;
-  width: 30px;
+  bottom: -14px;
+  width: 40px;
   height: auto;
-  margin-left: -15px;
+  margin-left: -20px;
   image-rendering: pixelated;
   pointer-events: none;
+}
+/* подсказка над словом: внизу едут верблюжата */
+.word.caravan .tip {
+  bottom: auto;
+  top: -4px;
 }
 .word .syl.came .calf {
   opacity: 0;
