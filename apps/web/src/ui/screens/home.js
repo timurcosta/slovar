@@ -25,6 +25,8 @@ import { paintTrophies } from "./trophies.js";
 import { paintIcons } from "../icons.js";
 import { maybeNote, renderTaskCards } from "./task.js";
 import { renderHomework } from "./homework.js";
+import { growHTML, maybeHatch, paintEggs } from "./eggs.js";
+import { setsWorn } from "../../content/sets.js";
 import { hwLocked } from "../../progress/homework.ts";
 
 export function heroCard(prefix) {
@@ -42,7 +44,7 @@ export function heroCard(prefix) {
   $(prefix + "-next").innerHTML =
     `До уровня ${l + 1}: <b>${need}</b> опыта.` + (unlock.length ? ` Откроется: <b>${esc(unlock.join(", "))}</b>` : "");
 }
-export function perkChips(g) {
+export function perkChips(g, eq = P.equip, full = false) {
   const c = [`Сердца ${g.maxH}`, `Урон ${shownDmg(g.dmg)}`];
   if (g.shield) c.push(`Щит ${g.shield}`);
   if (g.time) c.push(`+${g.time} с`);
@@ -52,9 +54,21 @@ export function perkChips(g) {
   if (g.heal6) c.push("Лечение");
   if (g.drone) c.push("Дрон");
   if (g.revive) c.push("Воскрешение");
+  if (g.prick) c.push("Колючки");
   if (g.dodge) c.push(`Уклон ${Math.round(g.dodge * 100)}%`);
   if (P.lep) c.push("Лепёшка: +1 сердце");
-  return c.map((t, i) => `<span class="chip${i > 1 ? " gold" : ""}">${t}</span>`).join("");
+  return c.map((t, i) => `<span class="chip${i > 1 ? " gold" : ""}">${t}</span>`).join("") + setChips(eq, full);
+}
+/** Наборы на герое: «Набор «Рыцарь» 2/3», собранный — зелёный; full (в лавке) — ещё и что он даёт.
+ *  Одна вещь набора — ещё не набор. */
+function setChips(eq, full) {
+  return setsWorn(eq)
+    .filter((x) => x.n >= 2)
+    .map(
+      ({ set, n, max, tiers }) =>
+        `<span class="chip set${tiers.length ? " on" : ""}">Набор «${esc(set.name)}» ${n}/${max}${full && tiers.length ? `: ${esc(tiers.map((t) => t.text).join(", "))}` : ""}</span>`,
+    )
+    .join("");
 }
 export function questsHTML() {
   ensureDaily();
@@ -96,6 +110,11 @@ export function renderHome() {
   refreshCoins();
   heroCard("home");
   $("home-perks").innerHTML = perkChips(gear());
+  // что дальше: яйцо и рост питомца (ui/screens/eggs.js); готовое яйцо вылупляется прямо здесь
+  $("home-grow").innerHTML = growHTML();
+  $("home-grow").hidden = !$("home-grow").innerHTML;
+  paintEggs($("home-grow"));
+  setTimeout(maybeHatch, 900);
   $("home-badges").innerHTML = badgesHTML();
   paintTrophies($("home-badges"));
   $("trophy-sub").textContent = `${TROPHIES.filter((t) => (P.troph || {})[t.id]).length} из ${TROPHIES.length}`;
@@ -179,6 +198,7 @@ if ($("s-home")) {
   });
   // История и вход по коду уводят с главной — окно закрываем (их обработчики ставят intro.js и join.js)
   ["btn-story", "btn-join"].forEach((id) => $(id).addEventListener("click", closePrefs));
+  document.addEventListener("hatched", renderHome); // вылупился питомец: в карточке героя он уже рядом
   // сменили сложность — на «В бой!» сразу видно множитель наград
   document
     .querySelectorAll('input[name="diff"]')

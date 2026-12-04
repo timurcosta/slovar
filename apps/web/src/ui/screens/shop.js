@@ -22,7 +22,9 @@ import { P, heroLook, save } from "../../state/profile.ts";
 import { gear } from "../../progress/gear.js";
 import { levelOf } from "../../progress/levels.ts";
 import { refreshCoins } from "../../progress/rewards.js";
-import { itemLocked } from "../../progress/unlocks.js";
+import { floorKey, itemLocked, lockText } from "../../progress/unlocks.js";
+import { SET_OF, setMax, setsWorn } from "../../content/sets.js";
+import { EGG_OF } from "../../content/pets.js";
 import { checkAch } from "../../progress/achievements.js";
 import { sfx } from "../../audio/sfx.js";
 import { toast } from "../toast.js";
@@ -89,11 +91,26 @@ export function drawKeeper(fr = keeperFr) {
   drawSprite($("keeper-table"), merchantTable(f), MERCHANT_PAL);
 }
 const RARITY_STEP = [400, 1500, 5000, 15000];
+/** Реплика про набор при примерке: сколько вещей набора будет надето вместе с этой. */
+function setLine(i) {
+  const set = SET_OF[i.id];
+  if (!set) return "";
+  const w = setsWorn({ ...P.equip, [i.slot]: i.id }).find((x) => x.set === set);
+  const t = set.tiers.find((x) => x.n === w.n);
+  return (t ? MERCHANT_LINES.setDone : line(MERCHANT_LINES.set))
+    .replace("{set}", set.name)
+    .replace("{n}", w.n)
+    .replace("{max}", w.max)
+    .replace("{bonus}", t ? t.text : "");
+}
 function keeperOnItem(i) {
   const L = MERCHANT_LINES;
-  if (P.owned[i.id]) return keeperSay(line(L.owned));
+  if (P.owned[i.id]) return keeperSay(setLine(i) || line(L.owned));
+  if (i.egg) return keeperSay((i.id in (P.eggs || {}) ? L.eggWarm : L.egg).replace("{boss}", EGG_OF[i.id]?.boss || ""));
   if (i.gift) return keeperSay(L.gift);
-  if (itemLocked(i)) return keeperSay(L.locked);
+  if (itemLocked(i)) return keeperSay(floorKey(i) ? L.lockedBoss.replace("{key}", floorKey(i).boss) : L.locked);
+  const sl = setLine(i);
+  if (sl && P.coins >= i.price && i.lvl <= levelOf(P.xp)) return keeperSay(sl);
   if (i.lvl > levelOf(P.xp)) return keeperSay(L.level.replace("{lvl}", i.lvl));
   if (P.coins < i.price) {
     const n = i.price - P.coins;
@@ -101,6 +118,20 @@ function keeperOnItem(i) {
   }
   const tier = RARITY_STEP.filter((p) => i.price >= p).length;
   keeperSay(line(L.rarity[tier]));
+}
+/** Надел вещь, которая собрала ступень набора: «Набор собран!» и тост. */
+function setDone(it) {
+  const set = SET_OF[it.id],
+    w = set && setsWorn(P.equip).find((x) => x.set === set),
+    t = w && set.tiers.find((x) => x.n === w.n);
+  if (!t) return "";
+  sfx.level();
+  toast(`Набор «${set.name}» ${w.n}/${w.max}: ${t.text}!`, "ach");
+  return MERCHANT_LINES.setDone
+    .replace("{set}", set.name)
+    .replace("{n}", w.n)
+    .replace("{max}", w.max)
+    .replace("{bonus}", t.text);
 }
 function renderShop() {
   refreshCoins();
@@ -123,7 +154,7 @@ function renderShop() {
     );
   const eq = tryOn ? { ...P.equip, [ITEM[tryOn].slot]: tryOn } : P.equip;
   drawHero($("shop-hero"), eq, $("shop-aura"));
-  $("shop-perks").innerHTML = perkChips(gear(eq));
+  $("shop-perks").innerHTML = perkChips(gear(eq), eq, true);
   $("shop-pv-name").textContent = tryOn ? `Примерка: ${ITEM[tryOn].name}` : "Твой боец";
   const lvl = levelOf(P.xp);
   if (shopTab === "look") {
@@ -178,13 +209,31 @@ function renderShop() {
       let act;
       if (on) act = `<button class="btn small" disabled>Надето</button>`;
       else if (own) act = `<button class="btn small" data-eq="${i.id}">Надеть</button>`;
+      else if (i.egg)
+        act =
+          i.id in (P.eggs || {})
+            ? `<button class="btn small" disabled>В яйце: ${Math.min(P.eggs[i.id], EGG_OF[i.id].need)} из ${EGG_OF[i.id].need} ответов</button>`
+            : `<button class="btn small" disabled>Яйцо за победу над: ${esc(EGG_OF[i.id]?.boss || "")}</button>`;
       else if (i.gift) act = `<button class="btn small" disabled>Подарок за победу над Ралиной</button>`;
-      else if (floorLock) act = `<button class="btn small" disabled>Башня: ${i.floor} этаж</button>`;
+      else if (floorLock) act = `<button class="btn small" disabled>${esc(lockText(i))}</button>`;
       else if (lvlLock) act = `<button class="btn small" disabled>С ${i.lvl} уровня</button>`;
       else
         act = `<button class="btn small ${P.coins >= i.price ? "gold" : ""}" data-buy="${i.id}" ${P.coins >= i.price ? "" : "disabled"}>Купить · ${i.price}</button>`;
       const tier = i.price >= 40000 ? " ultra" : i.price >= 15000 ? " myth" : i.price >= 5000 ? " leg" : "";
-      return `<div class="icard${on ? " on" : ""}${locked ? " lock" : ""}${tier}" data-try="${i.id}" tabindex="0"><canvas id="ic-${i.id}"></canvas>${i.price ? `<span class="rar" style="color:${rc}">${rn}</span>` : i.gift ? `<span class="rar" style="color:#2a9d8f">ПОДАРОК</span>` : ""}<b>${esc(i.name)}</b><small>${esc(i.perk)}</small><div class="act">${act}</div></div>`;
+      const badge = i.price
+        ? `<span class="rar" style="color:${rc}">${rn}</span>`
+        : i.egg
+          ? `<span class="rar" style="color:#2b9348">ИЗ ЯЙЦА</span>`
+          : i.gift
+            ? `<span class="rar" style="color:#2a9d8f">ПОДАРОК</span>`
+            : "";
+      // набор: сколько его вещей на герое сейчас
+      const set = SET_OF[i.id],
+        sw = set && setsWorn(P.equip).find((x) => x.set === set);
+      const setTag = set
+        ? `<span class="shop-set">Набор «${esc(set.name)}» ${sw ? sw.n : 0}/${setMax(set)}</span>`
+        : "";
+      return `<div class="icard${on ? " on" : ""}${locked ? " lock" : ""}${tier}" data-try="${i.id}" tabindex="0"><canvas id="ic-${i.id}"></canvas>${badge}<b>${esc(i.name)}</b>${setTag}<small>${esc(i.perk)}</small><div class="act">${act}</div></div>`;
     })
     .join("");
   // на карточке только сама вещь на герое: в полной экипировке оружие и шлем теряются за крыльями и питомцем
@@ -210,7 +259,7 @@ function renderShop() {
           save();
           tryOn = null;
           sfx.block();
-          keeperSay(line(MERCHANT_LINES.equip), true);
+          keeperSay(setDone(it) || line(MERCHANT_LINES.equip), true);
           renderShop();
         }),
     );
@@ -228,7 +277,7 @@ function renderShop() {
           save();
           sfx.coin();
           toast(`Куплено: ${it.name}!`, "quest");
-          keeperSay(line(MERCHANT_LINES.buy), true);
+          keeperSay(setDone(it) || line(MERCHANT_LINES.buy), true);
           tryOn = null;
           checkAch();
           renderShop();
