@@ -1,10 +1,9 @@
-/* Свиток загадок Сфинкса: полоска пергамента с шестью сургучными печатями над боссом */
+/* Свиток загадок Сфинкса и Императора: полоска пергамента с шестью сургучными печатями над сценой */
 .exam-seals {
-  position: absolute;
-  top: -26px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 3;
+  /* под полоской жизней, над сценой: босса не закрывает */
+  position: relative;
+  width: max-content;
+  margin: 6px auto 0;
   display: flex;
   gap: 4px;
   padding: 4px 8px;

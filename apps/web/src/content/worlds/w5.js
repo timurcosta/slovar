@@ -152,7 +152,7 @@ export default {
       pool: "b",
       boss: true,
       final: true, // финал Акта 2: жизни ×1.3, пол по урону 24, свой экран «Акт 2 пройден»
-      scale: 1.12,
+      scale: 1.06, // формы (Колосс, Император Хаоса) чуть крупнее, но не вылезают за край сцены
       fx: "emperor",
       exam: 0.4,
       atk: { k: "royal", c: ["#ffffff", "#ffe27a", "#5a3ad6"] },
@@ -170,7 +170,7 @@ export default {
           name: "Чернильный Колосс",
           spr: "emperor2",
           pal: "emperor2",
-          scale: 1.16,
+          scale: 1.1,
           ab: "monkey",
           say: "Вы разбудили Колосса!",
           atk: { k: "inkwave", big: true, c: INK },
@@ -180,7 +180,7 @@ export default {
           name: "Император Хаоса",
           spr: "emperor",
           pal: "emperor3",
-          scale: 1.16,
+          scale: 1.1,
           ab: ["third", "allworlds"],
           budget: 3,
           filter: "drop-shadow(0 0 6px #ffd23f) drop-shadow(0 0 12px #b46bff)",

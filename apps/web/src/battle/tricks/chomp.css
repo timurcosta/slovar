@@ -2,15 +2,15 @@
 .word .bitten {
   position: relative;
   display: inline-block;
-  width: 0.6em;
-  height: 0.78em;
-  margin: 0 0.04em;
-  vertical-align: -0.04em;
+  width: 0.72em;
+  height: 0.86em;
+  margin: 0 0.05em;
+  vertical-align: -0.08em;
   background:
     radial-gradient(circle at 30% 85%, #b46bff 0 2px, transparent 2.5px),
     radial-gradient(circle at 70% 92%, #8a4fd6 0 2px, transparent 2.5px),
     radial-gradient(circle at 50% 70%, #d6c8ff 0 1.5px, transparent 2px), #f0e8ff;
-  border: 2px dashed #8a4fd6;
+  border: 3px dashed #8a4fd6;
   /* полукруглые выемки от зубов сверху */
   -webkit-mask: radial-gradient(circle at 25% 0, transparent 0.16em, #000 0.17em) 0 0 / 50% 100% repeat-x;
   mask: radial-gradient(circle at 25% 0, transparent 0.16em, #000 0.17em) 0 0 / 50% 100% repeat-x;

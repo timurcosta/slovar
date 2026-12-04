@@ -28,7 +28,8 @@ registerChallenge("exam", {
     el.className = "exam-seals";
     el.setAttribute("aria-label", "Свиток загадок");
     el.innerHTML = "<i></i>".repeat(EXAM_SEALS);
-    $("boss-shields").parentElement.appendChild(el);
+    // над сценой, под полоской жизней: свиток не закрывает босса (корону Сфинкса и Императора)
+    $("hp-fill").parentElement.after(el);
   },
   queue(G, q) {
     return G.exam ? examQueue(q, G.exam, G.boss.exam || 1 / 3) : undefined;
