@@ -48,6 +48,28 @@ export interface Task {
 /** Задание без id и даты создания — так его присылает кабинет. */
 export type TaskInput = Omit<Task, "id" | "createdAt">;
 
+/**
+ * «Код домашки»: репетитор пишет в конце домашки код из 4 цифр, и бои в игре открываются, только когда
+ * ученик его введёт. Так ученик глазами репетитора; ученику сам код не отдаётся (см. MeHomework).
+ */
+export interface Homework {
+  /** Режим включён: без введённого кода бои закрыты. */
+  on: boolean;
+  /** Текущий код, 4 цифры; null — ещё не создавался. */
+  code: string | null;
+  /** Когда создан текущий код. */
+  createdAt: string | null;
+  /** Когда ученик ввёл текущий код; null — ещё не вводил. */
+  enteredAt: string | null;
+}
+/** Что знает о коде домашки ученик: закрыты ли бои. Сам код (и его хэш) ученику не приходит. */
+export interface MeHomework {
+  /** Режим включён, код есть, а ученик его ещё не ввёл. */
+  locked: boolean;
+  /** Когда создан код, который надо ввести (для текста «код в домашке от …»). */
+  since: string | null;
+}
+
 /** Ученик глазами репетитора. */
 export interface Student {
   id: string;
@@ -56,6 +78,8 @@ export interface Student {
   code: string;
   settings: TutorSettings;
   tasks: Task[];
+  /** Код домашки; null — режим ни разу не включали. */
+  homework: Homework | null;
   profile: Profile | null;
   stats: WordStats | null;
   /** Номер версии прогресса, растёт при каждом сохранении. */
@@ -102,6 +126,13 @@ export interface UpdateStudentRequest {
 // POST /api/tutor/students/:id/tasks (TaskInput) → Task — новое задание
 // PUT /api/tutor/students/:id/tasks/:taskId (TaskInput) → Task — исправить задание
 // DELETE /api/tutor/students/:id/tasks/:taskId
+// PUT /api/tutor/students/:id/homework (HomeworkModeRequest) → Student — включить или выключить «Код домашки».
+// При включении, если кода ещё не было, он создаётся сразу.
+export interface HomeworkModeRequest {
+  on: boolean;
+}
+// POST /api/tutor/students/:id/homework/code → Student — новый код домашки; прежний больше не подходит,
+// и бои снова закрыты, пока ученик не введёт новый.
 // POST /api/tutor/students/:id/code — новый код, старый и все входы по нему перестают работать
 // DELETE /api/tutor/students/:id
 
@@ -119,9 +150,24 @@ export interface MeResponse {
   name: string;
   settings: TutorSettings;
   tasks: Task[];
+  /** Нет поля — у сервера до «Кода домашки»: бои открыты. */
+  homework?: MeHomework;
   profile: Profile | null;
   stats: WordStats | null;
   rev: number;
+}
+
+// POST /api/me/homework — ученик вводит код из домашки. 200 — верно (или вводить ничего не надо);
+// 403 — не тот код (HomeworkError.left — сколько попыток осталось в этот час); 429 — попытки кончились
+// (HomeworkError.retryAt — когда можно снова).
+export interface HomeworkRequest {
+  code: string;
+}
+export type HomeworkResponse = MeHomework;
+export interface HomeworkError {
+  error: string;
+  left?: number;
+  retryAt?: string;
 }
 
 // PUT /api/me/progress

@@ -1,6 +1,6 @@
 // Хранилище учеников. Сервер работает только через этот интерфейс, поэтому базу можно менять:
 // память (тесты), SQLite (разработка на компьютере), YDB (Yandex Cloud).
-import type { Profile, Task, TutorSettings, WordStats } from "@repetitor/shared";
+import type { Homework, Profile, Task, TutorSettings, WordStats } from "@repetitor/shared";
 
 export interface StudentRecord {
   id: string;
@@ -11,12 +11,19 @@ export interface StudentRecord {
   settings: TutorSettings;
   /** Задания репетитора. У записей до заданий поля нет. */
   tasks?: Task[];
+  /** «Код домашки». У записей до него поля нет — режим выключен. */
+  homework?: HomeworkRecord;
   profile: Profile | null;
   stats: WordStats | null;
   rev: number;
   createdAt: string;
   updatedAt: string;
   lastSeenAt: string | null;
+}
+
+/** Код домашки с неверными попытками ученика (время в мс) за последний час — защита от перебора. */
+export interface HomeworkRecord extends Homework {
+  fails?: number[];
 }
 
 /** Учётка учителя: свой пароль, который он задаёт в кабинете. Пароль администратора — в настройках сервера. */

@@ -1,10 +1,14 @@
 // HTTP API на Hono. Не знает, где запущен (компьютер, Yandex Cloud Functions) и какая база под ним.
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type {
   ChangePasswordRequest,
   CreateStudentRequest,
+  HomeworkError,
+  HomeworkModeRequest,
+  HomeworkRequest,
+  HomeworkResponse,
   JoinRequest,
   JoinResponse,
   LoginRequest,
@@ -27,7 +31,7 @@ import {
   verifyToken,
   type TokenPayload,
 } from "./auth.ts";
-import type { Store, StudentRecord } from "./store/types.ts";
+import type { HomeworkRecord, Store, StudentRecord } from "./store/types.ts";
 
 export interface AppConfig {
   store: Store;
@@ -50,7 +54,26 @@ const ANSWER_MODES = ["pick", "type", "grow"];
 
 const bad = (c: Context, error: string, status: 400 | 401 | 403 | 404 | 409 | 429 = 400) => c.json({ error }, status);
 
-const toStudent = ({ codeVersion: _cv, ...s }: StudentRecord): Student => ({ ...s, tasks: s.tasks ?? [] });
+const toStudent = ({ codeVersion: _cv, homework, ...s }: StudentRecord): Student => ({
+  ...s,
+  tasks: s.tasks ?? [],
+  homework: homework
+    ? { on: homework.on, code: homework.code, createdAt: homework.createdAt, enteredAt: homework.enteredAt }
+    : null,
+});
+
+// «Код домашки»: 4 цифры (ребёнку легко переписать из тетради), перебор — не больше 10 неверных в час
+const HW_FAILS = 10;
+const HW_WINDOW = 3600_000;
+/** Бои закрыты: режим включён, код есть, а ученик его ещё не ввёл. */
+const hwLocked = (h: HomeworkRecord | undefined) => !!h?.on && !!h.code && !h.enteredAt;
+/** Новый код, не совпадающий с прежним: иначе ребёнок «угадает» его по старой домашке. */
+function newHomeworkCode(prev: string | null): string {
+  for (;;) {
+    const code = String(randomInt(0, 10000)).padStart(4, "0");
+    if (code !== prev) return code;
+  }
+}
 
 const MAX_TASKS = 60;
 const MAX_TASK_WORDS = 40;
@@ -339,6 +362,44 @@ export function createApp(cfg: AppConfig) {
     return c.json(toStudent(rec));
   });
 
+  // «Код домашки»: включить или выключить режим; при первом включении сразу создаётся код
+  app.put("/tutor/students/:id/homework", async (c) => {
+    const rec = await store.getStudent(c.req.param("id"));
+    if (!rec) return bad(c, "not found", 404);
+    const b = await readJson<HomeworkModeRequest>(c);
+    if (!b || typeof b.on !== "boolean") return bad(c, "bad request");
+    const t = now().toISOString();
+    const h: HomeworkRecord = rec.homework ?? { on: false, code: null, createdAt: null, enteredAt: null };
+    h.on = b.on;
+    if (h.on && !h.code) {
+      h.code = newHomeworkCode(null);
+      h.createdAt = t;
+      h.enteredAt = null;
+      h.fails = [];
+    }
+    rec.homework = h;
+    rec.updatedAt = t;
+    await store.putStudent(rec);
+    return c.json(toStudent(rec));
+  });
+
+  // новый код домашки: прежний больше не подходит, бои снова закрыты до ввода нового
+  app.post("/tutor/students/:id/homework/code", async (c) => {
+    const rec = await store.getStudent(c.req.param("id"));
+    if (!rec) return bad(c, "not found", 404);
+    const t = now().toISOString();
+    rec.homework = {
+      on: rec.homework?.on ?? true,
+      code: newHomeworkCode(rec.homework?.code ?? null),
+      createdAt: t,
+      enteredAt: null,
+      fails: [],
+    };
+    rec.updatedAt = t;
+    await store.putStudent(rec);
+    return c.json(toStudent(rec));
+  });
+
   app.delete("/tutor/students/:id", async (c) =>
     (await store.deleteStudent(c.req.param("id"))) ? c.body(null, 204) : bad(c, "not found", 404),
   );
@@ -371,14 +432,54 @@ export function createApp(cfg: AppConfig) {
     name: r.name,
     settings: r.settings,
     tasks: r.tasks ?? [],
+    homework: meHomework(r),
     profile: r.profile,
     stats: r.stats,
     rev: r.rev,
   });
+  const meHomework = (r: StudentRecord): HomeworkResponse => {
+    const locked = hwLocked(r.homework);
+    return { locked, since: locked ? r.homework!.createdAt : null };
+  };
 
   app.get("/me", async (c) => {
     const rec = await me(c);
     return rec ? c.json(meResponse(rec)) : bad(c, "unauthorized", 401);
+  });
+
+  // ученик вводит код из домашки; сам код ученику не отдаётся, только «закрыто/открыто»
+  app.post("/me/homework", async (c) => {
+    const b = await readJson<HomeworkRequest>(c);
+    const code = String(b?.code ?? "").replace(/\D/g, "");
+    // запись — только если прогресс в базе не сменился между чтением и записью (иначе вернули бы старый):
+    // тогда перечитываем
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const rec = await me(c);
+      if (!rec) return bad(c, "unauthorized", 401);
+      if (!code) return bad(c, "code required");
+      const h = rec.homework;
+      // вводить нечего (режим выключен или код уже введён): бои и так открыты
+      if (!h || !hwLocked(h)) return c.json(meHomework(rec));
+      const t = now().getTime();
+      const fails = (h.fails ?? []).filter((x) => x > t - HW_WINDOW);
+      if (fails.length >= HW_FAILS) {
+        const err: HomeworkError = {
+          error: "too many attempts",
+          retryAt: new Date(fails[0] + HW_WINDOW).toISOString(),
+        };
+        return c.json(err, 429);
+      }
+      const right = code === h.code;
+      if (right) {
+        h.enteredAt = new Date(t).toISOString();
+        h.fails = [];
+      } else h.fails = [...fails, t];
+      if (!(await store.putStudent(rec, rec.rev))) continue;
+      if (right) return c.json(meHomework(rec));
+      const err: HomeworkError = { error: "wrong code", left: HW_FAILS - h.fails.length };
+      return c.json(err, 403);
+    }
+    return bad(c, "busy, try again", 409);
   });
 
   app.put("/me/progress", async (c) => {

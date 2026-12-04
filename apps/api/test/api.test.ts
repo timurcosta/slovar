@@ -309,6 +309,101 @@ for (const [kind, makeStore] of factories) {
       expect(me.profile?.xp).toBe(10);
     });
 
+    it("код домашки: репетитор включает и меняет, ученик вводит, код ученику не отдаётся", async () => {
+      const { call, tutor } = await setup();
+      const t = await tutor();
+      const st = (await call("POST", "/tutor/students", { name: "Петя" }, t)).body as Student;
+      expect(st.homework).toBeNull();
+      const k = (await call("POST", "/join", { code: st.code })).body.token;
+      const url = `/tutor/students/${st.id}/homework`;
+      // режим выключен: бои открыты, ввод кода ничего не ломает
+      let me = (await call("GET", "/me", undefined, k)).body as MeResponse;
+      expect(me.homework).toEqual({ locked: false, since: null });
+      expect((await call("POST", "/me/homework", { code: "1234" }, k)).body).toEqual({ locked: false, since: null });
+
+      expect((await call("PUT", url, { on: "да" }, t)).status).toBe(400);
+      expect((await call("PUT", url, { on: true }, k)).status).toBe(401);
+      expect((await call("PUT", `/tutor/students/nope/homework`, { on: true }, t)).status).toBe(404);
+      // первое включение сразу создаёт код из 4 цифр
+      const on = (await call("PUT", url, { on: true }, t)).body as Student;
+      const first = on.homework!.code!;
+      expect(on.homework).toEqual({ on: true, code: first, createdAt: new Date(clock).toISOString(), enteredAt: null });
+      expect(first).toMatch(/^\d{4}$/);
+
+      const raw = await call("GET", "/me", undefined, k);
+      expect(raw.body.homework).toEqual({ locked: true, since: new Date(clock).toISOString() });
+      // ни код, ни его следы ученику не приходят
+      expect(JSON.stringify(raw.body)).not.toContain(first);
+      expect(JSON.stringify(raw.body)).not.toContain("fails");
+
+      const wrong = first === "0000" ? "1111" : "0000";
+      const miss = await call("POST", "/me/homework", { code: wrong }, k);
+      expect(miss).toEqual({ status: 403, body: { error: "wrong code", left: 9 } });
+      expect(JSON.stringify(miss.body)).not.toContain(first);
+      expect((await call("POST", "/me/homework", { code: "" }, k)).status).toBe(400);
+      expect((await call("POST", "/me/homework", { code: first }, t)).status).toBe(401);
+
+      clock += 60_000;
+      // пробелы и прочее между цифрами не мешают
+      const ok = await call("POST", "/me/homework", { code: first.split("").join(" ") }, k);
+      expect(ok).toEqual({ status: 200, body: { locked: false, since: null } });
+      me = (await call("GET", "/me", undefined, k)).body as MeResponse;
+      expect(me.homework?.locked).toBe(false);
+      const seen = (await call("GET", `/tutor/students/${st.id}`, undefined, t)).body as Student;
+      expect(seen.homework).toMatchObject({ on: true, code: first, enteredAt: new Date(clock).toISOString() });
+      expect(JSON.stringify(seen)).not.toContain("fails");
+
+      // прогресс ученика не стирает код домашки
+      await call("PUT", "/me/progress", { profile: profile(10), stats: {}, baseRev: 0 }, k);
+      // новый код: другой, бои снова закрыты, старый больше не подходит
+      clock += 86400_000;
+      const next = ((await call("POST", `${url}/code`, undefined, t)).body as Student).homework!;
+      expect(next.code).toMatch(/^\d{4}$/);
+      expect(next.code).not.toBe(first);
+      expect(next).toMatchObject({ on: true, createdAt: new Date(clock).toISOString(), enteredAt: null });
+      expect(((await call("GET", "/me", undefined, k)).body as MeResponse).homework?.locked).toBe(true);
+      expect((await call("POST", "/me/homework", { code: first }, k)).status).toBe(403);
+
+      // выключил — бои открыты сразу, код остаётся; включил снова — тот же код и снова закрыто
+      expect(((await call("PUT", url, { on: false }, t)).body as Student).homework).toMatchObject({
+        on: false,
+        code: next.code,
+      });
+      expect(((await call("GET", "/me", undefined, k)).body as MeResponse).homework?.locked).toBe(false);
+      expect(((await call("PUT", url, { on: true }, t)).body as Student).homework?.code).toBe(next.code);
+      expect(((await call("GET", "/me", undefined, k)).body as MeResponse).homework?.locked).toBe(true);
+      const after = (await call("GET", "/me", undefined, k)).body as MeResponse;
+      expect(after.profile?.xp).toBe(10);
+    });
+
+    it("код домашки: не больше 10 неверных попыток в час", async () => {
+      const { call, tutor } = await setup();
+      const t = await tutor();
+      const st = (await call("POST", "/tutor/students", { name: "Петя" }, t)).body as Student;
+      const k = (await call("POST", "/join", { code: st.code })).body.token;
+      const code = ((await call("PUT", `/tutor/students/${st.id}/homework`, { on: true }, t)).body as Student).homework!
+        .code!;
+      const wrong = code === "0000" ? "1111" : "0000";
+      const start = clock;
+      for (let i = 1; i <= 10; i++) {
+        const r = await call("POST", "/me/homework", { code: wrong }, k);
+        expect(r).toEqual({ status: 403, body: { error: "wrong code", left: 10 - i } });
+        clock += 60_000;
+      }
+      // попытки кончились: даже верный код не проходит, пока не пройдёт час с первой неверной
+      const stop = await call("POST", "/me/homework", { code }, k);
+      expect(stop.status).toBe(429);
+      expect(stop.body.retryAt).toBe(new Date(start + 3600_000).toISOString());
+      clock = start + 3600_000 + 1;
+      // самая старая попытка ушла из окна — одна попытка снова есть
+      expect((await call("POST", "/me/homework", { code }, k)).body).toEqual({ locked: false, since: null });
+      // новый код — счётчик с нуля
+      await call("POST", `/tutor/students/${st.id}/homework/code`, undefined, t);
+      expect((await call("POST", "/me/homework", { code: "abc" }, k)).status).toBe(400);
+      const again = await call("POST", "/me/homework", { code: "99999" }, k);
+      expect(again).toEqual({ status: 403, body: { error: "wrong code", left: 9 } });
+    });
+
     it("удаление ученика", async () => {
       const { call, tutor } = await setup();
       const t = await tutor();
