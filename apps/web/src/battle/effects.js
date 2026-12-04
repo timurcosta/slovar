@@ -458,7 +458,7 @@ function strike(kind, col, petRun) {
   if (kind === "vine") {
     sfx.whoosh(false);
     setTimeout(() => sfx.clang(), 420);
-    vfx.pfx(vineWhip, hit, { anchor: [64, -28], from: 0.2, until: 1.15 });
+    vfx.pfx(vineWhip, [hit[0], ground[1]], { anchor: [64, 0], from: 0.2, until: 1.15 });
     return 430;
   }
   // Неоновый диск: летит в босса и возвращается

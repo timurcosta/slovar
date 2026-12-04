@@ -5,6 +5,7 @@ import { ITEMS } from "../content/items.js";
 import { drawHero } from "../render/hero.js";
 import { P, save } from "../state/profile.ts";
 import { gear } from "./gear.js";
+import { itemLocked } from "./unlocks.js";
 import { TITLES, levelOf } from "./levels.ts";
 import { checkAch } from "./achievements.js";
 import { sfx } from "../audio/sfx.js";
@@ -56,7 +57,10 @@ export function addXP(n) {
         setTimeout(() => el.remove(), 2900);
       }, 450);
     } else toast(msg);
-    const unlockedNow = ITEMS.filter((i) => i.lvl === l && i.price > 0).map((i) => i.name);
+    // вещи Акта 2 открывает ещё и босс: о них скажет победа над ним, а не уровень
+    const unlockedNow = ITEMS.filter((i) => i.lvl === l && i.price > 0 && !(i.opens && itemLocked(i))).map(
+      (i) => i.name,
+    );
     if (unlockedNow.length) setTimeout(() => toast(`В магазине открылось: ${unlockedNow.join(", ")}`), 900);
   }
   checkAch();

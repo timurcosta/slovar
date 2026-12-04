@@ -1029,23 +1029,15 @@ export function drawHero(cv, eq, wrap, fr = 0) {
       P(ox + 9, oy + 1, "#ffd23f");
       P(ox + 10, oy + 1, "#45d1e6");
       const px0 = ox + 8 + Math.round(4 * Math.sin((fr || 0) * 0.35));
-      R(px0, oy - 3, 3, 3, "#ff7a1a");
-      P(px0, oy - 3, "#ffd23f");
-      R(px0 - 1, oy - 2, 5, 1, "#fff3a0");
+      R(px0, oy - 5, 3, 3, "#ff7a1a");
+      P(px0, oy - 5, "#ffd23f");
+      R(px0 - 1, oy - 4, 5, 1, "#fff3a0");
     }
     if (eq.helmet === "universecrown") {
-      // парящий нимб из 6 звёзд крутится над головой
+      // обруч; нимб из звёзд рисуется поверх контура (ниже), иначе звёзды слипаются в тёмный ком
       R(ox + 7, oy + 1, 6, 1, "#ffd23f");
       P(ox + 9, oy + 1, "#ff4fd8");
       P(ox + 10, oy + 1, "#45d1e6");
-      for (let i = 0; i < 6; i++) {
-        const an = (i / 6) * Math.PI * 2 + (fr || 0) * 0.25;
-        P(
-          Math.round(ox + 9.5 + Math.cos(an) * 5),
-          Math.round(oy - 1.5 + Math.sin(an) * 1.5),
-          ["#ffffff", "#ffd23f", "#45d1e6"][i % 3],
-        );
-      }
     }
     if (eq.helmet === "darkcrown") {
       R(ox + 7, oy + 1, 6, 1, "#2a2238");
@@ -1454,6 +1446,15 @@ export function drawHero(cv, eq, wrap, fr = 0) {
   outlineAll(x, CW, CH);
   petGlow(x, CW, CH, pet, fr, TOP);
   x.setTransform(1, 0, 0, 1, LX, TOP);
+  // Корона Вселенной: парящий нимб из 6 звёзд крутится над головой (без контура — светится)
+  if (eq.helmet === "universecrown")
+    for (let i = 0; i < 6; i++) {
+      const an = (i / 6) * Math.PI * 2 + (fr || 0) * 0.25,
+        sx = Math.round(ox + 9.5 + Math.cos(an) * 5),
+        sy = Math.round(oy - 2 + Math.sin(an) * 1.5);
+      P(sx, sy, ["#ffffff", "#ffd23f", "#45d1e6"][i % 3]);
+      if (i % 2 === 0) P(sx, sy - 1, "#fff3a0");
+    }
   // золотой набор целиком: по герою пробегают золотые искорки
   if (setBonus(eq).shine)
     [

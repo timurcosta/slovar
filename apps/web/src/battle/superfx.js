@@ -48,12 +48,12 @@ const SUPERS = {
     sfx.whoosh(true);
     setTimeout(() => sfx.vortex(), 150);
     vfx.pfx(tornado, bossFeet, {
-      height: 56,
+      height: 38,
       palette: SAND,
       dust: SAND_DUST,
       leaves: SAND_BITS,
-      until: 1.5,
-      soft: 0.3,
+      until: 1.1,
+      soft: 0.45,
     });
     setTimeout(() => replay(bossCv, "spun"), 250);
     return 520;

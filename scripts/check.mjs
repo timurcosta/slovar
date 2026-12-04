@@ -527,6 +527,22 @@ const WEAPONS = [
   ["firestaff", "blaster", "dualblaster", "rocket", "railgun", "annihilator", "comet", "blackhole"],
 ].flat();
 const PETS = ["cat", "robodog", "minidragon", "darkdragon", "stardragon", "drone", "cyberwolf", "phoenixpet"];
+// оружие и питомцы Акта 2 живут на вкладках «Миры» и «ГИПЕР»: [вкладка, id]
+const ACT2_WEAPONS = [
+  ["worlds", "sandsaber"],
+  ["worlds", "vinewhip"],
+  ["worlds", "crystalpick"],
+  ["worlds", "neondisc"],
+  ["worlds", "lightspear"],
+  ["worlds", "wordblade"],
+  ["hyper", "starstaff"],
+];
+const ACT2_PETS = [
+  ["worlds", "snakepet"],
+  ["worlds", "armadillopet"],
+  ["worlds", "owlpet"],
+  ["hyper", "whalepet"],
+];
 /** Титульный экран: «Нажми, чтобы начать», меню, «Играть». */
 async function enter(p, shot) {
   await tick(p, 1500);
@@ -833,6 +849,7 @@ async function act2Sphinx(p, shot, { expect }) {
   await shot("17-sphinx-chest");
   // мир 2 открылся: «Открыт новый босс», «Дальше» ведёт к Мартышке
   expect((await p.textContent("#boss-over")).includes("Мартышка Списушка"), "после Сфинкса не открылся мир 2");
+  expect((await p.textContent("#chest-loot")).includes("Шлем Сфинкса"), "в сундуке Сфинкса нет его трофея");
   await p.click("#btn-next");
   await tick(p, 600);
   expect((await p.textContent("#boss-name")) === "Мартышка Списушка", "«Дальше» после Сфинкса не ведёт в джунгли");
@@ -1192,6 +1209,124 @@ async function act2W23Glance(p, shot) {
   await shot("09-idols-duo");
   await w23Boss(p, 66, "cave");
   await shot("10-drill-intro");
+// мир 1: Верблюд побеждён — в лавке открылись Песчаная сабля и Песчаный вихрь; Сила 5 и котик — бой длинный,
+// супер-удар сабли успевает сработать
+const SHOP2_KID = {
+  ...ACT2_KID_W1,
+  profile: {
+    ...ACT2_KID_W1.profile,
+    xp: 40000,
+    coins: 9000,
+    unlocked: 38,
+    beaten: Array.from({ length: 38 }, (_, i) => i),
+    up: { ...VETERAN.up, str: 5 },
+    equip: { ...VETERAN.equip, pet: "cat" },
+    owned: { ...VETERAN.owned },
+  },
+};
+/** Витрина: все карточки текущей вкладки лавки (вещь на герое) крупной сеткой поверх экрана — снимок и убрать. */
+async function shopGallery(p, file, cols = 4) {
+  await p.evaluate((cols) => {
+    const g = document.createElement("div");
+    g.id = "check-gallery";
+    g.style.cssText = `position:fixed;inset:0;z-index:9999;background:#fff;display:grid;grid-template-columns:repeat(${cols},1fr);align-content:start;gap:2px;padding:4px;font:10px/1.1 sans-serif;color:#1d2f5c`;
+    for (const card of document.querySelectorAll("#items .icard")) {
+      const c = card.querySelector("canvas"),
+        n = document.createElement("canvas"),
+        d = document.createElement("div");
+      n.width = c.width;
+      n.height = c.height;
+      n.getContext("2d").drawImage(c, 0, 0);
+      n.style.cssText = "width:100%;image-rendering:pixelated;background:#eef3fb";
+      d.append(n, card.querySelector("b").textContent);
+      g.append(d);
+    }
+    document.body.append(g);
+  }, cols);
+  await p.screenshot({ path: path.join(outDir, file), animations: "disabled" });
+  await p.evaluate(() => document.getElementById("check-gallery").remove());
+}
+/** Лавка Акта 2: вкладка «Миры» после первого босса пустыни, витрина, примерка, покупка, ГИПЕР, супер-удар в бою. */
+async function shopAct2(p, shot, { expect, name }, full = true) {
+  await enter(p);
+  await tick(p, 1100);
+  await p.click("#btn-shop");
+  await tick(p);
+  await p.click('#tabs .tab[data-s="worlds"]');
+  await tick(p);
+  expect(await has(p, '[data-buy="sandsaber"]'), "Верблюд не открыл Песчаную саблю");
+  expect(!(await has(p, '[data-buy="carpet"]')), "Ковёр-самолёт открылся до пятого босса");
+  await shot("01-worlds");
+  // витрина: каждая вещь Акта 2 на герое (карточки вкладки целиком)
+  await shopGallery(p, `${name}-02-worlds-all.png`, full ? 4 : 5);
+  if (full)
+    for (const id of ["carpet", "planetcrown", "dinokigu", "neonrider", "sphinxhelm", "wordblade"]) {
+      await p.click(`[data-try="${id}"] canvas`);
+      await tick(p, 200);
+      await p
+        .locator(".preview")
+        .screenshot({ path: path.join(outDir, `${name}-03-try-${id}.png`), animations: "disabled" });
+    }
+  await p.click('[data-buy="sandsaber"]');
+  await tick(p);
+  await shot("04-bought");
+  await p.click('#tabs .tab[data-s="hyper"]');
+  await tick(p);
+  await shot("05-hyper");
+  if (full) await shopGallery(p, `${name}-05b-hyper-all.png`, 3);
+  await p.click("#btn-shop-back");
+  await tick(p);
+  // супер-удар сабли: шкала копится от верных ответов, полная срабатывает сама
+  await act2Boss(p, 37);
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  for (let n = 1; n <= 8; n++) {
+    await act2Answer(p);
+    await tick(p, 2600);
+    if (n === 4 && full) await shot("06-super-half");
+  }
+  expect(await has(p, "#hero-super.full"), "шкала супер-удара не заполнилась за 8 верных");
+  await shot("07-super-full");
+  await act2Answer(p);
+  await tick(p, 500);
+  await shot("08-super-fire");
+  await tick(p, 300);
+  await shot("09-super-hit");
+  await tick(p, 2000);
+  expect(!(await has(p, "#hero-super.full")), "после супер-удара шкала не обнулилась");
+}
+
+/** Супер-удар каждого оружия Акта 2: «Пишу сам» (+2 очка), на пятом верном ответе шкала срабатывает. */
+async function supers(p, shot, { expect }) {
+  await enter(p);
+  await tick(p, 1100);
+  await setPlay(p, "type");
+  for (const [tab, id] of ACT2_WEAPONS.filter(([, w]) => w !== "sandsaber")) {
+    await p.click("#btn-shop");
+    await tick(p);
+    await p.click(`#tabs .tab[data-s="${tab}"]`);
+    await tick(p);
+    await p.click(`[data-eq="${id}"]`);
+    await tick(p);
+    await p.click("#btn-shop-back");
+    await tick(p);
+    await act2Boss(p, 37);
+    await p.click("#btn-fight");
+    await tick(p, 800);
+    for (let n = 1; n <= 4; n++) {
+      await act2Answer(p);
+      await tick(p, 2600);
+    }
+    expect(await has(p, "#hero-super.full"), `${id}: шкала супер-удара не заполнилась за 4 вписанных слова`);
+    await act2Answer(p);
+    await tick(p, 550);
+    await shot(`${id}-1`);
+    await tick(p, 400);
+    await shot(`${id}-2`);
+    await tick(p, 2500);
+    await p.click("#btn-quit");
+    await tick(p, 600);
+  }
 }
 
 // ---------- Акт 2, миры 4–5 (Неон-город, Чернильная Бездна) ----------
@@ -2012,7 +2147,12 @@ const SCENARIOS = [
       name: "Тест",
       profile: {
         ...VETERAN,
-        owned: { ...VETERAN.owned, ...Object.fromEntries([...WEAPONS, ...PETS].map((w) => [w, 1])) },
+        owned: {
+          ...VETERAN.owned,
+          ...Object.fromEntries(
+            [...WEAPONS, ...PETS, ...ACT2_WEAPONS.map((x) => x[1]), ...ACT2_PETS.map((x) => x[1])].map((w) => [w, 1]),
+          ),
+        },
       },
     },
     storage: { sb_settings: { words: "custom" }, sb_custom: "к(о/а)рова\nм(о/а)локо\nс(о/а)бака\nв(о/а)рона" },
@@ -2065,9 +2205,19 @@ const SCENARIOS = [
         }
         await quit();
       }
+      for (const [tab, w] of ACT2_WEAPONS) {
+        await equip(tab, w);
+        await hit(w, [260, 120, 250]);
+        await quit();
+      }
       await equip("weapon", "pencil");
       for (const pet of PETS) {
         await equip("pet", pet);
+        await hit(`pet-${pet}`, [550, 200, 250]);
+        await quit();
+      }
+      for (const [tab, pet] of ACT2_PETS) {
+        await equip(tab, pet);
         await hit(`pet-${pet}`, [550, 200, 250]);
         await quit();
       }
@@ -2171,6 +2321,26 @@ const SCENARIOS = [
   },
   // Акт 2: Тень → «Акт 1 пройден» → комикс → мир 1; Караван и Самум пальцем, мышью и клавиатурой, в обоих режимах
   { name: "act2", kid: ACT2_KID, storage: ACT2_STORAGE, run: act2 },
+  { name: "shop-act2", kid: SHOP2_KID, storage: ACT2_STORAGE, run: shopAct2 },
+  {
+    name: "supers",
+    kid: {
+      ...SHOP2_KID,
+      profile: {
+        ...SHOP2_KID.profile,
+        owned: { ...SHOP2_KID.profile.owned, ...Object.fromEntries(ACT2_WEAPONS.map(([, w]) => [w, 1])) },
+      },
+    },
+    storage: ACT2_STORAGE,
+    run: supers,
+  },
+  {
+    name: "shop-act2-small",
+    kid: SHOP2_KID,
+    storage: ACT2_STORAGE,
+    viewport: { width: 360, height: 640 },
+    run: (p, shot, o) => shopAct2(p, shot, o, false),
+  },
   // Сфинкс: Экзамен (печати, прощение в «Пишу сам»), Золотой Сфинкс, победа; все боссы мира 1 крупно
   { name: "act2-sphinx", kid: ACT2_KID_W1, storage: ACT2_STORAGE, run: act2Sphinx },
   // Акт 2 на маленьком телефоне и на большом экране: карта миров, Караван, Самум, Сфинкс
@@ -2321,7 +2491,7 @@ for (const sc of SCENARIOS.filter((sc) => wanted(sc.name))) {
     if (sc.offline) await ctx.route("**/api/**", (route) => route.abort("failed"));
   });
   try {
-    await sc.run(p, shot, { ctx, store: game.store, expect });
+    await sc.run(p, shot, { ctx, store: game.store, expect, name: sc.name });
   } catch (e) {
     errors.push(`[${sc.name}] шаг упал: ${e.message.split("\n")[0]}`);
     await shot("FAILED");

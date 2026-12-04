@@ -47,13 +47,14 @@
 }
 .pop.super {
   top: 30%;
+  z-index: 8; /* поверх эффектов pixelfx */
   font-size: 15px;
   color: #c77dff;
   text-shadow: 2px 2px 0 var(--ink);
 }
 .goldletter {
   position: absolute;
-  z-index: 4;
+  z-index: 7;
   margin: -10px 0 0 -6px;
   font-family: var(--font-pixel);
   font-size: 16px;

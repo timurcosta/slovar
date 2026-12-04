@@ -42,7 +42,7 @@ export function heroCard(prefix) {
     $(prefix + "-next").textContent = "Максимальный уровень! Ты Владыка Слова.";
     return;
   }
-  const unlock = ITEMS.filter((i) => i.lvl === l + 1 && i.price > 0).map((i) => i.name);
+  const unlock = ITEMS.filter((i) => i.lvl === l + 1 && i.price > 0 && !(i.opens && itemLocked(i))).map((i) => i.name);
   $(prefix + "-next").innerHTML =
     `До уровня ${l + 1}: <b>${need}</b> опыта.` + (unlock.length ? ` Откроется: <b>${esc(unlock.join(", "))}</b>` : "");
 }
@@ -209,7 +209,9 @@ export function renderHome() {
   const gl = goal();
   $("shop-sub").textContent = gl ? gl.text : "всё куплено!";
   $("shop-badge").hidden = !gl?.can;
-  $("btn-shop").onclick = () => openShop(gl?.can ? gl.item.slot : undefined);
+  // вещи Акта 2 лежат на вкладках «Миры» и «ГИПЕР», а не на вкладке своего слота
+  const tabOf = (i) => (i.hyper ? "hyper" : i.world || i.act2 ? "worlds" : i.slot);
+  $("btn-shop").onclick = () => openShop(gl?.can ? tabOf(gl.item) : undefined);
   $("map-count").textContent = `${P.beaten.length} из ${BOSSES.length}`;
   renderMap(f);
   $("ios-sound").hidden = !IOS;

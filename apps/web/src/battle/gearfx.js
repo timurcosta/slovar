@@ -65,6 +65,12 @@ export function gearOnCorrect({ g, e, heroPart, heroBase, blocked, delay, petHit
     if (st.fire && !fight) {
       // по щиту панциря или в задании супер не тратится
     } else {
+      // шкала только что заполнилась: видно и слышно, что следующий верный ответ — супер
+      if (!st.fire && st.pts >= g.superNeed && (G.super || 0) < g.superNeed)
+        later(() => {
+          pop("СУПЕР готов!", "crit super", "22%");
+          sfx.superCharge(500);
+        }, delay + 350);
       G.super = st.pts;
       if (st.fire) {
         const extra = Math.max(1, superExtra(heroPart));
