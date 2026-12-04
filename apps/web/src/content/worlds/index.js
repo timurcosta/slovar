@@ -4,8 +4,12 @@
 import W1 from "./w1.js";
 import W2 from "./w2.js";
 import W3 from "./w3.js";
+import W4 from "./w4.js";
+import W5 from "./w5.js";
 
-export const WORLDS = [W1, W2, W3];
+export { ACT2_END } from "./w5.js";
+
+export const WORLDS = [W1, W2, W3, W4, W5];
 
 /** Комикс начала Акта 2 (после Тени Короля): кадры как в ui/screens/intro.js. */
 export const ACT2_STORY = [

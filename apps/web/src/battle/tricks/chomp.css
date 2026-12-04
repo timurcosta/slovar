@@ -1,0 +1,53 @@
+/* Обжора: на месте откушенной буквы — след укуса с крошками (не пустое место), босс жуёт */
+.word .bitten {
+  position: relative;
+  display: inline-block;
+  width: 0.6em;
+  height: 0.78em;
+  margin: 0 0.04em;
+  vertical-align: -0.04em;
+  background:
+    radial-gradient(circle at 30% 85%, #b46bff 0 2px, transparent 2.5px),
+    radial-gradient(circle at 70% 92%, #8a4fd6 0 2px, transparent 2.5px),
+    radial-gradient(circle at 50% 70%, #d6c8ff 0 1.5px, transparent 2px), #f0e8ff;
+  border: 2px dashed #8a4fd6;
+  /* полукруглые выемки от зубов сверху */
+  -webkit-mask: radial-gradient(circle at 25% 0, transparent 0.16em, #000 0.17em) 0 0 / 50% 100% repeat-x;
+  mask: radial-gradient(circle at 25% 0, transparent 0.16em, #000 0.17em) 0 0 / 50% 100% repeat-x;
+  animation: bite 0.25s ease-out;
+}
+.word .spat {
+  display: inline-block;
+  animation: spat 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+#boss-wrap.chewing {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#boss-wrap.chewing #boss-cv {
+  animation: chew 0.32s ease-in-out infinite;
+}
+@keyframes bite {
+  from {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+@keyframes spat {
+  from {
+    transform: translate(1.2em, -0.8em) scale(1.5) rotate(25deg);
+    opacity: 0;
+  }
+}
+@keyframes chew {
+  50% {
+    transform: scale(1.06, 0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .word .bitten,
+  .word .spat,
+  #boss-wrap.chewing #boss-cv {
+    animation: none;
+  }
+}

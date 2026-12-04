@@ -1,6 +1,7 @@
 // Точка входа: стили, подключение всех модулей, общие кнопки и запуск игры.
 import "./styles/main.css";
 import "./styles/act2.css";
+import "./styles/act2-w45.css";
 import "./lib/dom.js";
 import "./lib/date.js";
 import "./lib/text.js";
@@ -122,6 +123,7 @@ $("word").addEventListener("pointermove", wordPress);
 $("word").addEventListener("mousedown", (ev) => ev.preventDefault());
 $("opt0").onclick = () => answer(0);
 $("opt1").onclick = () => answer(1);
+$("opt2").onclick = () => answer(2); // «Третья буква» (миры 4–5)
 $("typer").onsubmit = (ev) => {
   ev.preventDefault();
   typed($("type-in").value);
@@ -217,6 +219,7 @@ document.addEventListener("keydown", (e) => {
   if (G.type) return;
   if (e.key === "1" || e.key === "ArrowLeft") answer(0);
   if (e.key === "2" || e.key === "ArrowRight") answer(1);
+  if (e.key === "3" && !$("opt2").hidden) answer(2);
 });
 // отпустил клавишу: подлянки, которые держат (Самум)
 document.addEventListener("keyup", (e) => {

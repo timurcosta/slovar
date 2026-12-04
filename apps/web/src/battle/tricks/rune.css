@@ -1,0 +1,158 @@
+/* Печать: фиолетовый магический круг со стрелкой поверх кнопок; мазок пальцем рисует светящийся след */
+.seal {
+  position: absolute;
+  inset: -6px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 4px 10px;
+  cursor: grab;
+  touch-action: none; /* мазок пальцем не прокручивает страницу */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(180, 107, 255, 0.35), transparent 60%),
+    repeating-conic-gradient(from 0deg, rgba(255, 210, 63, 0.12) 0 6deg, transparent 6deg 18deg), rgba(26, 22, 80, 0.93);
+  border: 3px solid #b46bff;
+  box-shadow:
+    0 0 0 2px #1a1650,
+    0 0 16px #b46bff;
+  animation: sealin 0.3s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.seal .rune {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 3px dashed #ffd23f;
+  background: radial-gradient(circle, #5a2ab0, #1a1650 70%);
+  box-shadow: 0 0 12px #ffd23f;
+  animation: runespin 4s linear infinite;
+  pointer-events: none;
+}
+.seal .rune i {
+  font-style: normal;
+  font-size: 32px;
+  font-weight: 900;
+  line-height: 1;
+  color: #fff3a0;
+  text-shadow: 0 0 8px #ffd23f;
+  animation: runespin 4s linear infinite reverse; /* стрелка не крутится вместе с кругом */
+}
+.seal[data-dir="left"] .rune i {
+  animation-name: runeL;
+}
+.seal[data-dir="right"] .rune i {
+  animation-name: runeR;
+}
+.seal[data-dir="up"] .rune i {
+  animation-name: runeU;
+}
+.seal[data-dir="down"] .rune i {
+  animation-name: runeD;
+}
+.seal .rune i {
+  animation-duration: 0.9s;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+}
+.seal small {
+  max-width: 60%;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.2;
+  color: #f0e0ff;
+  pointer-events: none;
+}
+/* трещины от нажатий: запасной путь «3 раза» */
+.seal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(60deg, transparent 0 22px, rgba(255, 243, 160, 0.9) 22px 24px);
+  opacity: calc(var(--crack, 0) * 0.8);
+}
+.seal .trail {
+  position: absolute;
+  height: 6px;
+  margin-top: -3px;
+  transform-origin: 0 50%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(255, 243, 160, 0.3), #fff3a0);
+  box-shadow: 0 0 10px #ffd23f;
+  pointer-events: none;
+  opacity: 0;
+}
+.seal.drawing {
+  cursor: grabbing;
+}
+.seal.drawing .trail {
+  opacity: 1;
+}
+.seal.broken {
+  pointer-events: none;
+  animation: sealout 0.42s forwards;
+}
+.typer .seal .rune {
+  width: 42px;
+  height: 42px;
+}
+.typer .seal .rune i {
+  font-size: 24px;
+}
+@keyframes sealin {
+  from {
+    opacity: 0;
+    transform: scale(1.3) rotate(-8deg);
+  }
+}
+@keyframes sealout {
+  40% {
+    filter: brightness(2.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.15);
+    filter: brightness(2.5) blur(2px);
+  }
+}
+@keyframes runespin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes runeL {
+  to {
+    transform: translateX(-6px);
+  }
+}
+@keyframes runeR {
+  to {
+    transform: translateX(6px);
+  }
+}
+@keyframes runeU {
+  to {
+    transform: translateY(-6px);
+  }
+}
+@keyframes runeD {
+  to {
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seal,
+  .seal .rune,
+  .seal .rune i,
+  .seal.broken {
+    animation: none;
+  }
+}

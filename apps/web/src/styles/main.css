@@ -3052,10 +3052,10 @@ body.on-title .sheet::before {
   }
 }
 /* Путаница: кнопки перелетают крест-накрест по дуге, буквы меняются в конце перелёта */
-.opts.swapping .opt:first-child {
+.opts.swapping #opt0 {
   animation: swapR 0.48s ease-in-out;
 }
-.opts.swapping .opt:last-child {
+.opts.swapping #opt1 {
   animation: swapL 0.48s ease-in-out;
 }
 @keyframes swapR {

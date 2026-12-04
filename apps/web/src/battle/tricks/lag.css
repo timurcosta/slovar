@@ -1,0 +1,80 @@
+/* Лагалка: слово размыто и дрожит, поверх колёсико загрузки и проценты */
+.word.lagging {
+  animation: lagjit 0.5s steps(2) infinite;
+}
+.lagcover {
+  position: absolute;
+  inset: -4px 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-backdrop-filter: blur(6px) saturate(0.6);
+  backdrop-filter: blur(6px) saturate(0.6);
+  background: repeating-linear-gradient(0deg, rgba(122, 252, 255, 0.16) 0 2px, rgba(255, 79, 216, 0.08) 2px 6px);
+  border: 2px dashed #7afcff;
+}
+.lagcover .spin {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 5px solid rgba(20, 26, 51, 0.25);
+  border-top-color: #ff4fd8;
+  border-right-color: #7afcff;
+  animation: lagspin 0.8s linear infinite;
+}
+.lagcover small {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0;
+  line-height: 1.1;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.85);
+  padding: 3px 6px;
+  pointer-events: none;
+}
+.lagcover small b {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: #b0187a;
+}
+.lagcover.done {
+  pointer-events: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: lagout 0.36s forwards;
+}
+@keyframes lagspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes lagjit {
+  50% {
+    text-shadow:
+      -3px 0 rgba(255, 79, 216, 0.6),
+      3px 0 rgba(122, 252, 255, 0.6);
+  }
+}
+@keyframes lagout {
+  to {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .word.lagging,
+  .lagcover .spin,
+  .lagcover.done {
+    animation: none;
+  }
+}

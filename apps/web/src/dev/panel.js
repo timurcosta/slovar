@@ -19,7 +19,7 @@ import { answer } from "../battle/round.js";
 import { petAttack } from "../battle/effects.js";
 import { addScreen, show } from "../ui/screens.js";
 import { home } from "../ui/screens/home.js";
-import { showStory } from "../ui/screens/intro.js";
+import { showAct2End, showAct2Story, showStory } from "../ui/screens/intro.js";
 import { showTitle } from "../ui/screens/title.js";
 
 const TABS = [
@@ -167,10 +167,14 @@ function screensTab(body) {
   body.innerHTML = `<div class="dev-list">
     <button class="btn small" id="dev-title">Заставка</button>
     <button class="btn small" id="dev-story">История</button>
-    <button class="btn small" id="dev-home">Главная</button></div>`;
+    <button class="btn small" id="dev-home">Главная</button>
+    <button class="btn small" id="dev-act2">Комикс Акта 2</button>
+    <button class="btn small" id="dev-act2end">Конец Акта 2</button></div>`;
   $("dev-title").onclick = showTitle;
   $("dev-story").onclick = showStory;
   $("dev-home").onclick = home;
+  $("dev-act2").onclick = () => showAct2Story();
+  $("dev-act2end").onclick = () => showAct2End();
 }
 
 /** Бой-песочница: снимок профиля, экипировка из меню, огромный запас жизней у босса. */
@@ -198,7 +202,7 @@ function pickOpt(right) {
   if (!G || !G.cur || G.locked || !$("boss-over").hidden) return;
   const { e, slot: s, opts } = G.cur,
     c = e.segs[s].c;
-  answer(right ? opts.indexOf(c) : 1 - opts.indexOf(c));
+  answer(right ? opts.indexOf(c) : opts.findIndex((o) => o !== c)); // кнопок бывает три («Третья буква»)
 }
 bar.addEventListener("click", (e) => {
   const a = e.target.dataset && e.target.dataset.a;

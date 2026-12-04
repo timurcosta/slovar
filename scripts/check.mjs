@@ -13,6 +13,8 @@ import path from "path";
 import { createApp } from "../apps/api/src/app.ts";
 import { hashPassword, signToken } from "../apps/api/src/auth.ts";
 import { MemoryStore } from "../apps/api/src/store/memory.ts";
+import { BOSSES, bossIdx } from "../apps/web/src/content/bosses.js";
+import { WORLDS } from "../apps/web/src/content/worlds/index.js";
 
 const page_ = path.resolve(process.argv[2] || "apps/web/dist/index.html");
 const outDir = path.resolve(process.argv[3] || "shots");
@@ -1192,6 +1194,371 @@ async function act2W23Glance(p, shot) {
   await shot("10-drill-intro");
 }
 
+// ---------- Акт 2, миры 4–5 (Неон-город, Чернильная Бездна) ----------
+// Боссов ищем по имени (bossIdx): индексы зависят от того, какие миры уже в игре.
+const upTo = (name) => Array.from({ length: bossIdx(name) }, (_, i) => i);
+const w45Kid = (lastBeaten) => ({
+  ...ACT2_KID,
+  profile: { ...ACT2_KID.profile, rv: 4, act2Seen: 1, unlocked: BOSSES.length - 1, beaten: upTo(lastBeaten) },
+});
+// мир 4 открыт: всё до Спам-Бота пройдено; мир 5: всё до Императора пройдено
+const ACT2_KID_W4 = w45Kid("Спам-Бот Рассыльщик");
+const ACT2_KID_W5 = w45Kid("Император Помарок");
+/** С главной (или из боя) в окно знакомства с боссом по имени: вкладка его мира на карте, потом карточка. */
+async function bossByName(p, name) {
+  const i = bossIdx(name);
+  if (i < 0) throw new Error("нет босса " + name);
+  if (await has(p, "#s-game:not([hidden])")) await p.click("#btn-quit");
+  await tick(p, 600);
+  const w = WORLDS.find((x) => x.n === BOSSES[i].world);
+  const tab = `#map-worlds .wtab[data-g='${w ? w.id : "act1"}']`;
+  if (await has(p, tab)) await p.click(tab);
+  await tick(p, 100);
+  await p.click(`#map .bcard[data-i='${i}']`);
+  await tick(p);
+}
+/** Подождать, пока замок или печать снимутся сами (они закрывают кнопки; часы стоят). */
+async function waitUnblocked(p) {
+  for (let t = 0; t < 60 && (await has(p, ".lockpad:not(.open), .seal:not(.broken)")); t++) await tick(p, 100);
+}
+/** Ответ на слово из ACT2_WORDS, как act2Answer, но знает откушенные буквы и три кнопки. */
+async function w45Answer(p, right = true) {
+  await waitUnblocked(p);
+  for (let t = 0; t < 60 && !(await has(p, "#opt0:not([disabled]):visible, #type-go:not([disabled]):visible")); t++)
+    await tick(p, 100);
+  if (await p.locator("#typer").isVisible()) {
+    const w = await p.evaluate((right) => {
+      const el = document.getElementById("word").cloneNode(true);
+      el.querySelectorAll(".trick").forEach((t) => t.remove());
+      el.querySelectorAll(".bitten").forEach((b) => b.replaceWith(b.dataset.ch));
+      return el.textContent.replace("?", right ? "о" : "а");
+    }, right);
+    await p.fill("#type-in", w);
+    await p.click("#type-go");
+    return;
+  }
+  const opts = await p.locator("#opts .opt:visible > span:first-child").allTextContents();
+  const i = opts.indexOf(right ? "о" : "а");
+  await p.click(`#opt${i < 0 ? 0 : i}`);
+}
+/** Отвечать верно, пока не появится sel (форма, победа). */
+async function w45FightUntil(p, sel, n = 60) {
+  for (let k = 0; k < n && !(await has(p, sel)); k++) {
+    await w45Answer(p);
+    for (let t = 0; t < 26 && !(await has(p, sel)); t++) await tick(p, 100);
+  }
+  return has(p, sel);
+}
+/** Отвечать верно, пока имя босса не станет name (форма, кукла матрёшки). */
+async function w45FightToName(p, name, n = 60) {
+  for (let k = 0; k < n && (await p.textContent("#boss-name")) !== name; k++) {
+    await w45Answer(p);
+    for (let t = 0; t < 26 && (await p.textContent("#boss-name")) !== name; t++) await tick(p, 100);
+  }
+  return (await p.textContent("#boss-name")) === name;
+}
+/** Следующее слово с подлянкой sel: ответить на текущее и ждать (подлянка не два слова подряд). */
+async function nextWith(p, sel) {
+  for (let k = 0; k < 4; k++) {
+    await w45Answer(p);
+    await tick(p, 2600);
+    for (let t = 0; t < 12 && !(await has(p, sel)); t++) await tick(p, 100);
+    if (await has(p, sel)) return;
+  }
+  throw new Error("не дождался " + sel);
+}
+/** Все боссы мира n в окне знакомства — крупно (только окно). */
+async function w45Gallery(p, n) {
+  for (const b of BOSSES.filter((x) => x.world === n)) {
+    await bossByName(p, b.name);
+    await p
+      .locator("#boss-over")
+      .screenshot({ path: path.join(outDir, `act2-w${n}-boss-${b.wk}.png`), animations: "disabled" });
+  }
+  await p.click("#btn-quit");
+  await tick(p, 600);
+}
+/** Мир 4: Взлом (мышь, клавиши, неверный порядок, «Пишу сам»), Лагалка, Третья буква, Вирус с двумя формами. */
+async function act2W4(p, shot, { expect }) {
+  await enter(p);
+  await tick(p, 1100);
+  await p.locator("#map-worlds").scrollIntoViewIfNeeded();
+  await shot("01-map-neon");
+  // Взлом: точки мышкой 1 → 2 → 3
+  await bossByName(p, "Хакер Капслок");
+  await shot("02-hacker-intro");
+  await p.click("#btn-fight");
+  await until(p, ".lockpad");
+  await tick(p, 300);
+  expect(await has(p, "#rage-wrap.held"), "под замком часы не стоят");
+  await shot("03-hack");
+  await p.click("#opt0", { force: true }); // нажатие на кнопку под замком не отвечает
+  await tick(p, 100);
+  expect(!(await has(p, "#opts .okb, #opts .badb")), "кнопка под замком ответила");
+  await p.click(".lockpad .dot[data-n='2']");
+  await tick(p, 100);
+  expect(await has(p, ".lockpad:not(.open)"), "неверный порядок открыл замок");
+  for (const n of [1, 2]) {
+    await p.click(`.lockpad .dot[data-n='${n}']`);
+    await tick(p, 80);
+  }
+  await shot("04-hack-two");
+  await p.click(".lockpad .dot[data-n='3']");
+  await tick(p, 100);
+  expect(!(await has(p, ".lockpad:not(.open)")), "1-2-3 мышкой не открыли замок");
+  expect(!(await has(p, "#opts .okb, #opts .badb")), "нажатия на замок ушли в ответ");
+  // клавишами 1, 2, 3: цифры не отвечают, пока замок висит
+  await nextWith(p, ".lockpad:not(.open)");
+  for (const k of ["1", "2", "3"]) {
+    await p.keyboard.press(k);
+    await tick(p, 60);
+  }
+  expect(!(await has(p, ".lockpad:not(.open)")), "клавиши 1-2-3 не открыли замок");
+  expect(!(await has(p, "#opts .okb, #opts .badb")), "клавиши замка ушли в ответ");
+  // «Пишу сам»: замок на поле ввода, цифры в поле не попадают
+  await setPlay(p, "type");
+  await bossByName(p, "Хакер Капслок");
+  await p.click("#btn-fight");
+  await until(p, ".lockpad");
+  await tick(p, 300);
+  await shot("05-hack-type");
+  for (const k of ["1", "2", "3"]) {
+    await p.keyboard.press(k);
+    await tick(p, 60);
+  }
+  expect(!(await has(p, ".lockpad:not(.open)")), "в «Пишу сам» клавиши не открыли замок");
+  expect((await p.inputValue("#type-in")) === "", "цифры замка попали в поле ввода");
+  await setPlay(p, "pick");
+  // Лагалка: нажатие на колёсико, потом любая клавиша
+  await bossByName(p, "Спам-Бот Рассыльщик");
+  await p.click("#btn-fight");
+  await until(p, ".lagcover");
+  await tick(p, 500);
+  expect(await has(p, "#rage-wrap.held"), "пока грузится, часы не стоят");
+  await shot("06-lag");
+  await p.click(".lagcover");
+  await tick(p, 100);
+  expect(!(await has(p, ".lagcover:not(.done)")), "нажатие не перезагрузило слово");
+  await nextWith(p, ".lagcover:not(.done)");
+  await p.keyboard.press("x");
+  await tick(p, 100);
+  expect(!(await has(p, ".lagcover:not(.done)")), "клавиша не перезагрузила слово");
+  // Третья буква: три кнопки
+  await bossByName(p, "Голограмма Мерцалка");
+  await shot("07-holo-intro");
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  expect(await p.locator("#opt2").isVisible(), "у Голограммы нет третьей кнопки");
+  await shot("08-three");
+  const three = await p.locator("#opts .opt:visible > span:first-child").allTextContents();
+  expect(three.length === 3 && three.includes("е"), `третья буква не та: ${three.join(",")}`);
+  // Вирус: две формы и победа
+  await bossByName(p, "Вирус Автозамена");
+  await shot("10-virus-intro");
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  await shot("11-virus-fight");
+  expect(await w45FightToName(p, "Автозамена 2.0"), "Вирус не превратился");
+  await tick(p, 1200);
+  await shot("12-virus-form2");
+  expect(await w45FightToName(p, "Вирус Перезагрузка"), "у Вируса нет третьей формы");
+  await tick(p, 1200);
+  await shot("13-virus-form3");
+  expect(await w45FightUntil(p, "#boss-cv.shattered"), "Вирус не побеждён");
+  await tick(p, 1300);
+  await shot("14-virus-victory");
+  await tick(p, 1000);
+  await shot("15-virus-chest");
+  await p.click("#btn-next");
+  await tick(p, 600);
+  await w45Gallery(p, 4);
+}
+/** Мир 5: Обжора (стукнуть босса, клавиша), Печать (мазок, стрелка, 3 нажатия, «Пишу сам»), Матрёшка, Канат, финал. */
+async function act2W5(p, shot, { expect }) {
+  await enter(p);
+  await tick(p, 1100);
+  await p.locator("#map-worlds").scrollIntoViewIfNeeded();
+  await shot("01-map-abyss");
+  // Обжора: откусил буквы — стукнуть босса
+  await bossByName(p, "Буквоед Ням-Ням");
+  await shot("02-eater-intro");
+  await p.click("#btn-fight");
+  await until(p, "#word .bitten");
+  await tick(p, 400);
+  expect(await has(p, "#rage-wrap.held"), "пока буквы во рту, часы не стоят");
+  await shot("03-chomp");
+  const bb = await p.locator("#boss-cv").boundingBox();
+  await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height * 0.6);
+  await tick(p, 150);
+  expect(!(await has(p, "#word .bitten")), "стук по боссу не вернул буквы");
+  expect(await has(p, "#word .spat"), "буквы не вылетели обратно");
+  await shot("04-chomp-spit");
+  await nextWith(p, "#word .bitten");
+  await p.keyboard.press("x");
+  await tick(p, 100);
+  expect(!(await has(p, "#word .bitten")), "клавиша не вернула буквы");
+  expect(!(await has(p, "#opts .okb, #opts .badb")), "клавиша «тьфу» ушла в ответ");
+  // Печать: мазок мышью в сторону стрелки
+  await bossByName(p, "Перо Кривописец");
+  await p.click("#btn-fight");
+  await until(p, ".seal");
+  await tick(p, 400);
+  expect(await has(p, "#rage-wrap.held"), "под печатью часы не стоят");
+  await shot("05-rune");
+  const swipe = async () => {
+    const dir = await p.getAttribute(".seal", "data-dir");
+    const b = await p.locator(".seal").boundingBox();
+    const [dx, dy] = { left: [-70, 8], right: [70, -8], up: [6, -36], down: [-6, 36] }[dir];
+    const x = b.x + b.width / 2,
+      y = b.y + b.height / 2;
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    for (let k = 1; k <= 5; k++) await p.mouse.move(x + (dx * k) / 5, y + (dy * k) / 5);
+    await p.mouse.up();
+  };
+  await swipe();
+  await tick(p, 100);
+  expect(!(await has(p, ".seal:not(.broken)")), "мазок не сорвал печать");
+  // стрелкой: неверная стрелка не отвечает и не срывает, верная срывает
+  await nextWith(p, ".seal:not(.broken)");
+  const dir = await p.getAttribute(".seal", "data-dir");
+  const KEY = { left: "ArrowLeft", right: "ArrowRight", up: "ArrowUp", down: "ArrowDown" };
+  await p.keyboard.press(dir === "left" ? "ArrowRight" : "ArrowLeft");
+  await tick(p, 100);
+  expect(await has(p, ".seal:not(.broken)"), "неверная стрелка сорвала печать");
+  expect(!(await has(p, "#opts .okb, #opts .badb")), "стрелка под печатью ответила");
+  await p.keyboard.press(KEY[dir]);
+  await tick(p, 100);
+  expect(!(await has(p, ".seal:not(.broken)")), "стрелка не сорвала печать");
+  // запасной путь: три нажатия
+  await nextWith(p, ".seal:not(.broken)");
+  for (let k = 0; k < 3; k++) {
+    await p.click(".seal");
+    await tick(p, 80);
+  }
+  expect(!(await has(p, ".seal:not(.broken)")), "три нажатия не сорвали печать");
+  // «Пишу сам»: печать на поле ввода, Обжора над словом
+  await setPlay(p, "type");
+  await bossByName(p, "Перо Кривописец");
+  await p.click("#btn-fight");
+  await until(p, ".seal");
+  await tick(p, 400);
+  await shot("06-rune-type");
+  await swipe();
+  await tick(p, 100);
+  expect(!(await has(p, ".seal:not(.broken)")), "в «Пишу сам» мазок не сорвал печать");
+  await bossByName(p, "Буквоед Ням-Ням");
+  await p.click("#btn-fight");
+  await until(p, "#word .bitten");
+  await tick(p, 400);
+  await shot("07-chomp-type");
+  await setPlay(p, "pick");
+  // Матрёшка: Прабабушка → Бабушка → Внучка → победа
+  await bossByName(p, "Клякса Прабабушка");
+  await shot("08-granny-intro");
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  expect(await w45FightToName(p, "Клякса Бабушка"), "в матрёшке нет Бабушки");
+  expect(!(await has(p, "#boss-cv.shattered")), "матрёшка рассыпалась раньше времени");
+  await tick(p, 900);
+  await shot("09-matryoshka-2");
+  expect(await w45FightToName(p, "Клякса Внучка"), "в матрёшке нет Внучки");
+  await tick(p, 900);
+  await shot("10-matryoshka-3");
+  expect(await w45FightUntil(p, "#boss-cv.shattered"), "Внучка не побеждена");
+  await tick(p, 1300);
+  await shot("11-matryoshka-win");
+  // Канат: три верных подряд — рывок ×3
+  await bossByName(p, "Рыцарь Помарк");
+  await shot("12-knight-intro");
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  expect(await has(p, "#stage .tug"), "нет каната");
+  await w45Answer(p);
+  await tick(p, 2600);
+  await w45Answer(p);
+  await tick(p, 400);
+  await shot("13-tug");
+  await tick(p, 2200);
+  await w45Answer(p);
+  await tick(p, 300);
+  expect(await has(p, ".pop:text('РЫВОК')"), "три верных подряд — нет рывка");
+  await shot("14-tug-jerk");
+  await tick(p, 2400);
+  // Император: Колосс, Император Хаоса (три кнопки), победа, комикс и «Акт 2 пройден!»
+  await bossByName(p, "Император Помарок");
+  await shot("20-emperor-intro");
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  await shot("21-emperor-fight");
+  expect(await w45FightToName(p, "Чернильный Колосс"), "Император не стал Колоссом");
+  await tick(p, 1200);
+  await shot("22-colossus");
+  expect(await w45FightToName(p, "Император Хаоса"), "нет формы «Император Хаоса»");
+  await tick(p, 1500);
+  await waitUnblocked(p);
+  await tick(p, 300);
+  expect(await p.locator("#opt2").isVisible(), "у Императора Хаоса нет третьей кнопки");
+  await shot("23-chaos");
+  expect(await w45FightUntil(p, "#boss-cv.shattered"), "Император не побеждён");
+  await tick(p, 1300);
+  await shot("24-emperor-victory");
+  await tick(p, 1000);
+  await p.locator("#btn-next").scrollIntoViewIfNeeded();
+  await shot("25-emperor-chest");
+  await p.click("#btn-next");
+  await tick(p, 500);
+  expect(await has(p, "#s-story:not([hidden])"), "нет комикса конца Акта 2");
+  await shot("26-act2-end-1");
+  for (let k = 0; k < 2; k++) {
+    await p.click("#btn-story-go");
+    await tick(p, 300);
+  }
+  await shot("27-act2-end-3");
+  await p.click("#btn-story-go");
+  await tick(p, 800);
+  expect(await has(p, "#s-end:not([hidden])"), "после комикса нет итогов");
+  expect((await p.textContent("#end-title")) === "Акт 2 пройден!", "итоги не «Акт 2 пройден!»");
+  await shot("28-act2-done");
+  await p.click("#btn-home");
+  await tick(p, 800);
+  await w45Gallery(p, 5);
+}
+/** Миры 4–5 на другом экране: карта, замок, три кнопки, печать, Обжора, Император и Колосс. */
+async function act2W45Glance(p, shot) {
+  await enter(p);
+  await tick(p, 1100);
+  await p.locator("#map-worlds").scrollIntoViewIfNeeded();
+  await shot("01-map-abyss");
+  await bossByName(p, "Хакер Капслок");
+  await p.click("#btn-fight");
+  await until(p, ".lockpad");
+  await tick(p, 300);
+  await shot("02-hack");
+  await bossByName(p, "Голограмма Мерцалка");
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  await shot("03-three");
+  await bossByName(p, "Перо Кривописец");
+  await p.click("#btn-fight");
+  await until(p, ".seal");
+  await tick(p, 400);
+  await shot("04-rune");
+  await bossByName(p, "Буквоед Ням-Ням");
+  await p.click("#btn-fight");
+  await until(p, "#word .bitten");
+  await tick(p, 400);
+  await shot("05-chomp");
+  await bossByName(p, "Император Помарок");
+  await shot("06-emperor-intro");
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  await shot("07-emperor-fight");
+  await w45FightToName(p, "Чернильный Колосс");
+  await tick(p, 1200);
+  await shot("08-colossus");
+}
+
 const SCENARIOS = [
   {
     // учитель завёл ученика «Тест» с кодом ABC234, ученик открывает игру впервые
@@ -1839,6 +2206,25 @@ const SCENARIOS = [
     storage: ACT2_STORAGE,
     viewport: { width: 1440, height: 900 },
     run: act2W23Glance,
+  },
+  // Акт 2, мир 4 «Неон-город»: Взлом, Лагалка, Третья буква, Вирус Автозамена с двумя формами; боссы крупно
+  { name: "act2-w4", kid: ACT2_KID_W4, storage: ACT2_STORAGE, run: act2W4 },
+  // мир 5 «Чернильная Бездна»: Обжора, Печать, Матрёшка, Канат, Император (формы, Третья буква), конец Акта 2
+  { name: "act2-w5", kid: ACT2_KID_W5, storage: ACT2_STORAGE, run: act2W5 },
+  // миры 4–5 на маленьком телефоне и на большом экране
+  {
+    name: "act2-w45-small",
+    kid: ACT2_KID_W5,
+    storage: ACT2_STORAGE,
+    viewport: { width: 360, height: 640 },
+    run: act2W45Glance,
+  },
+  {
+    name: "act2-w45-desktop",
+    kid: ACT2_KID_W5,
+    storage: ACT2_STORAGE,
+    viewport: { width: 1440, height: 900 },
+    run: act2W45Glance,
   },
   // маленький телефон (iPhone SE и узкие Android): всё должно влезать по ширине
   { name: "small", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 360, height: 640 }, run: bigScreens },

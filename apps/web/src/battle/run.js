@@ -42,7 +42,7 @@ import { show } from "../ui/screens.js";
 import { confetti } from "../ui/confetti.js";
 import { heroCard, home } from "../ui/screens/home.js";
 import { pokeGate } from "../ui/screens/homework.js";
-import { showAct2Story } from "../ui/screens/intro.js";
+import { showAct2End, showAct2Story } from "../ui/screens/intro.js";
 import { chal } from "./challenges/index.js";
 import { monsters } from "../progress/taskrules.ts";
 import { taskDown } from "./task.js";
@@ -313,10 +313,12 @@ export function startBoss(b) {
   renderCharge();
   $("word").innerHTML = "";
   $("feedback").textContent = "";
-  [0, 1].forEach((i) => {
+  [0, 1, 2].forEach((i) => {
     $("opt" + i).disabled = true;
     $("opt" + i).querySelector("span").textContent = "";
   });
+  $("opt2").hidden = true;
+  $("opts").classList.remove("three");
   renderHUD();
   // intro
   const ov = $("boss-over");
@@ -361,6 +363,7 @@ function finishLog(won) {
   if (journal.writeLog(P, log, won, today())) save();
 }
 export function bossDown() {
+  if (chal(G, "down")) return; // вызов продолжает бой: в Матрёшке внутри ещё кукла
   finishLog(true);
   if (G.kind === "task") return taskDown();
   clearRound();
@@ -489,7 +492,8 @@ export function bossDown() {
       openChest(chest, tier, reward);
       paintEggDrop(ov, G.newEggs);
       G.newEggs = null;
-      $("btn-next").onclick = () => endGame(true);
+      // первая победа: комикс конца Акта 2, потом итоги; повторная — сразу итоги
+      $("btn-next").onclick = () => (firstWin ? showAct2End(() => endGame(true)) : endGame(true));
       $("btn-next").focus();
       return;
     }

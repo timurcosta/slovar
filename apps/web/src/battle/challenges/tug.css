@@ -1,0 +1,81 @@
+/* Канат: верёвка с узлом над сценой, от героя (слева) к боссу (справа) */
+.tug {
+  --p: 0;
+  position: absolute;
+  top: 4px;
+  left: 12%;
+  right: 12%;
+  z-index: 1; /* под репликой босса */
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.tug .end {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #141a33;
+}
+.tug .end.hero {
+  background: #45d1e6;
+}
+.tug .end.boss {
+  background: #b46bff;
+}
+.tug .rope {
+  position: relative;
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 8px;
+  padding: 0 2px;
+  background: repeating-linear-gradient(60deg, #d9b878 0 4px, #8a6a3a 4px 7px);
+  border: 2px solid #3a2a10;
+}
+.tug .notch {
+  width: 2px;
+  height: 12px;
+  background: rgba(58, 42, 16, 0.6);
+}
+.tug .notch:first-child,
+.tug .notch:last-child {
+  background: #ffd23f;
+  width: 3px;
+}
+.tug .knot {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + var(--p) * (100% / 6.4));
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff3a0, #ff4b4b 60%, #a01a1a);
+  border: 2px solid #141a33;
+  transition: left 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.tug.jerk {
+  animation: tugjerk 0.4s ease-out;
+}
+.tug.yank {
+  animation: tugyank 0.4s ease-out;
+}
+@keyframes tugjerk {
+  40% {
+    transform: translateX(10px);
+    filter: brightness(1.8);
+  }
+}
+@keyframes tugyank {
+  40% {
+    transform: translateX(-10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tug.jerk,
+  .tug.yank {
+    animation: none;
+  }
+}

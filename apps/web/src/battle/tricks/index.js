@@ -6,5 +6,9 @@ import "./monkey.js";
 import "./sleep.js";
 import "./torch.js";
 import "./gems.js";
+import "./hack.js";
+import "./lag.js";
+import "./rune.js";
+import "./chomp.js";
 
 export { TRICKS, clearLive, liveBlocks, liveKey, liveKeyUp, startTrick } from "./registry.js";

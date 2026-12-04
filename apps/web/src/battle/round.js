@@ -68,8 +68,8 @@ function clearTricks() {
   $("word").classList.remove(...WORD_FX);
   $("opts").classList.remove("swapping");
   document.querySelectorAll(".trick").forEach((el) => el.remove());
-  ["opt0", "opt1", "type-in"].forEach((id) => $(id).classList.remove("frozen"));
-  ["opt0", "opt1", "typer"].forEach((id) => $(id).classList.remove("bubbled"));
+  ["opt0", "opt1", "opt2", "type-in"].forEach((id) => $(id).classList.remove("frozen"));
+  ["opt0", "opt1", "opt2", "typer"].forEach((id) => $(id).classList.remove("bubbled"));
   if (G) {
     G.ice = 0;
     G.swapping = false;
@@ -210,7 +210,7 @@ function melt(broken) {
     ice.classList.add("broken");
     setTimeout(() => ice.remove(), 300);
   }
-  ["opt0", "opt1", "type-in"].forEach((id) => $(id).classList.remove("frozen"));
+  ["opt0", "opt1", "opt2", "type-in"].forEach((id) => $(id).classList.remove("frozen"));
   if (G.type && !G.locked) $("type-in").readOnly = false;
   if (broken) {
     tone(2400, 0.18, "triangle", 0.04, 800);
@@ -231,6 +231,24 @@ for (const w of WORLDS) {
   Object.assign(MINION_SAY, w.minionSay);
 }
 const hostOf = (k) => (k === "t" ? $("typer") : $("opt" + k));
+/** Кнопки ответа по G.cur.opts: две или три («Третья буква»); лишняя прячется. */
+function paintOpts() {
+  const n = G.cur.opts.length;
+  [0, 1, 2].forEach((i) => {
+    const b = $("opt" + i);
+    b.hidden = i >= n;
+    b.className = "opt";
+    b.disabled = i >= n;
+    b.querySelector("span").textContent = i < n ? G.cur.opts[i] : "";
+  });
+  $("opts").classList.toggle("three", n > 2);
+}
+/** Путаница и напёрстки: перелетают первые две кнопки, буквы на них меняются местами. */
+function swap01() {
+  const o = G.cur.opts;
+  [o[0], o[1]] = [o[1], o[0]];
+  [0, 1].forEach((i) => ($("opt" + i).querySelector("span").textContent = o[i]));
+}
 /** В режиме «Пишу сам» поле закрыто, пока на нём миньоны, пузырь или лёд. */
 function typerLock() {
   if (!G.type || G.locked) return;
@@ -347,7 +365,7 @@ function superStrike(done) {
   G.charge = 0;
   renderCharge();
   // прошлый ответ убираем: сейчас всё внимание на шар
-  [0, 1].forEach((k) => {
+  [0, 1, 2].forEach((k) => {
     const b = $("opt" + k);
     b.disabled = true;
     b.className = "opt";
@@ -542,7 +560,9 @@ export function nextQ() {
   setTyping(typeMode(e));
   const slot = pick(e.slots);
   const s = e.segs[slot];
-  G.cur = { e, slot, opts: shuffle([s.c, s.w]) };
+  // «Третья буква» (вызов миров 4–5): третья неверная гласная, только в «Выборе буквы»
+  const t3 = G.type ? null : chal(G, "options", s);
+  G.cur = { e, slot, opts: shuffle(t3 ? [s.c, s.w, t3] : [s.c, s.w]) };
   G.locked = false;
   G.q++;
   const qid = ++G.qid;
@@ -560,12 +580,7 @@ export function nextQ() {
     }
   } else {
     renderWord(null);
-    [0, 1].forEach((i) => {
-      const b = $("opt" + i);
-      b.className = "opt";
-      b.disabled = false;
-      b.querySelector("span").textContent = G.cur.opts[i];
-    });
+    paintOpts();
   }
   $("feedback").textContent = "";
   $("feedback").className = "feedback";
@@ -587,7 +602,10 @@ export function nextQ() {
         Math.random,
       )
     : null;
-  if (picked) G.lastTricks = [...picked];
+  if (picked) {
+    G.lastTricks = [...picked];
+    chal(G, "pick", picked); // вызов добавляет свою подлянку (Все миры у Императора Хаоса)
+  }
   const on = (k, p) => (picked ? picked.has(k) : ab.includes(k) && (p >= 1 || Math.random() < p));
   if (on("tiny", 0.6))
     later(() => {
@@ -739,7 +757,7 @@ export function nextQ() {
     later(
       () => {
         if (!still()) return;
-        const els = G.type ? [$("type-in")] : [$("opt0"), $("opt1")];
+        const els = G.type ? [$("type-in")] : [$("opt0"), $("opt1"), $("opt2")].filter((b) => !b.hidden);
         els.forEach((e) => e.classList.add("frozen"));
         if (G.type) $("type-in").readOnly = true;
         G.ice = 3;
@@ -866,8 +884,7 @@ export function nextQ() {
           $("opts").classList.remove("swapping");
           G.swapping = false;
           if (G.locked) return;
-          G.cur.opts.reverse();
-          [0, 1].forEach((i) => ($("opt" + i).querySelector("span").textContent = G.cur.opts[i]));
+          swap01();
         }, 480);
       },
       500 + Math.random() * 400,
@@ -896,8 +913,8 @@ export function nextQ() {
           say(pick(["Перемешаю! Хи-хи", "Где буква? А вот и нет!"]));
           return;
         }
-        G.cups = [true, true];
-        [0, 1].forEach((k) => {
+        G.cups = G.cur.opts.map(() => true);
+        G.cups.forEach((_, k) => {
           const c = document.createElement("span");
           c.className = "cupcover trick";
           if (SPR.cup) {
@@ -921,8 +938,7 @@ export function nextQ() {
             if (!G || G.qid !== qid) return;
             $("opts").classList.remove("swapping");
             if (G.locked) return;
-            G.cur.opts.reverse();
-            [0, 1].forEach((i) => ($("opt" + i).querySelector("span").textContent = G.cur.opts[i]));
+            swap01();
             if (++n < swaps) later(one, 140);
             else {
               G.swapping = false;
@@ -1023,6 +1039,7 @@ function changeForm(f) {
       atk: f.atk ? { ...(ATTACK[f.pal || G.boss.pal] || {}), ...f.atk } : G.boss.atk,
       ab,
       budget: f.budget ?? G.boss.budget, // в последней форме босса мира подлянок на слово больше
+      scale: f.scale ?? G.boss.scale, // Колосс крупнее Императора
     };
     drawBoss(bossCv, G.boss);
     $("boss-name").textContent = f.name;
@@ -1167,7 +1184,7 @@ export function answer(i) {
   const { e, slot, opts } = G.cur;
   const correct = e.segs[slot].c;
   const chosen = i === null ? "" : opts[i];
-  [0, 1].forEach((k) => {
+  opts.forEach((_, k) => {
     const b = $("opt" + k);
     b.disabled = true;
     if (opts[k] === correct) b.classList.add("okb");
@@ -1233,12 +1250,7 @@ function forgive(e) {
       if (!G || G.qid !== qid || G.hp <= 0) return;
       setTyping(false);
       renderWord(null);
-      [0, 1].forEach((i) => {
-        const b = $("opt" + i);
-        b.className = "opt";
-        b.disabled = false;
-        b.querySelector("span").textContent = G.cur.opts[i];
-      });
+      paintOpts();
       G.locked = false;
       startRage();
     },
@@ -1261,6 +1273,8 @@ function resolve(ok, timeout) {
     G.firstHit = true;
     let base = G.type ? Math.round(g.dmg * 1.5) : g.dmg;
     let dmg = crit ? Math.round(base * g.critMult) : base;
+    const power = chal(G, "power", e); // вызов меняет удар (рывок Каната ×3)
+    if (power) dmg = Math.round(dmg * power);
     // без доли питомца: от неё считается залп дрона (как было до отдельного удара питомца)
     const heroBase = G.type ? Math.round((g.dmg - g.petDmg) * 1.5) : g.dmg - g.petDmg;
     let blocked = false;
@@ -1467,7 +1481,8 @@ function resolve(ok, timeout) {
     } else fb.innerHTML = (timeout ? "Время вышло! " : "") + "Правильно: " + shown;
     // подсказка репетитора к слову (м(о)локо | корова мычит: мо-о) — только после ошибки, никогда до ответа
     if (e.hint) fb.insertAdjacentHTML("beforeend", `<span class="fb-hint">Подсказка: ${esc(e.hint)}</span>`);
-    const dmg = outcome === "hit" ? (G.boss.ab.includes("double") ? 2 : 1) : 0;
+    const extra = chal(G, "punish", e) || 0; // вызов добавляет удар (босс перетянул Канат)
+    const dmg = outcome === "hit" ? (G.boss.ab.includes("double") ? 2 : 1) + extra : 0;
     const hitAt = bossAttack(outcome);
     const land = (n) => {
       G.hearts = Math.max(0, G.hearts - n);
@@ -1486,8 +1501,8 @@ function resolve(ok, timeout) {
       later(() => {
         const t2 = bossAttack("hit");
         later(() => {
-          land(1);
-          pop("-2", "", "22%");
+          land(dmg - 1);
+          pop("-" + dmg, "", "22%");
         }, t2);
       }, hitAt + 200);
     } else later(() => land(1), hitAt);

@@ -1,7 +1,7 @@
 // История для нового героя (имя задаёт учитель при заведении ученика).
 import { $, esc, replay } from "../../lib/dom.js";
 import { BOSSES } from "../../content/bosses.js";
-import { ACT2_STORY } from "../../content/worlds/index.js";
+import { ACT2_END, ACT2_STORY } from "../../content/worlds/index.js";
 import { drawHero } from "../../render/hero.js";
 import { drawBoss } from "../../render/sprite.js";
 import { P, save } from "../../state/profile.ts";
@@ -46,7 +46,7 @@ function paintFrame() {
     );
   $("story-text").innerHTML = `<p>${f.text.replace(/\{name\}/g, nm)}</p>`;
   $("story-dots").innerHTML = frames.map((_, i) => `<i class="${i === frame ? "on" : ""}"></i>`).join("");
-  $("btn-story-go").textContent = frame < frames.length - 1 ? "Дальше" : "В поход!";
+  $("btn-story-go").textContent = frame < frames.length - 1 ? "Дальше" : frames === ACT2_END ? "Ура!" : "В поход!";
   replay($("story-cast"), "framein");
 }
 export function showStory() {
@@ -68,6 +68,15 @@ export function showAct2Story(then) {
   paintFrame();
   P.act2Seen = 1;
   save();
+  show("s-story");
+}
+/** Комикс конца Акта 2 (первая победа над Императором): then — итоги боя. */
+export function showAct2End(then) {
+  frames = ACT2_END;
+  after = then || null;
+  frame = 0;
+  $("s-story").querySelector("h1").textContent = "Акт 2 пройден!";
+  paintFrame();
   show("s-story");
 }
 // без разметки (модульные тесты грузят модули без страницы) кнопок нет

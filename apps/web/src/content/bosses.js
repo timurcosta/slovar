@@ -232,6 +232,11 @@ const act1 = ACT1.map(([name, spr, pal, f, ab, pool], i) => {
     taunts: TAUNTS[pal],
   };
 });
+/**
+ * Подлянки и вызовы, которые уже есть в игре. Босс мира может брать подлянку другого мира (Робокот — Мартышку
+ * мира 2): пока того мира нет в игре, такая подлянка просто не срабатывает.
+ */
+const knownAb = (ab) => ab.filter((k) => AB[k]);
 let next = ACT1.length;
 const act2 = WORLDS.flatMap((w) =>
   w.bosses.map((wb, k) => {
@@ -243,7 +248,7 @@ const act2 = WORLDS.flatMap((w) =>
       pal: wb.pal,
       f: !!wb.f,
       pl: !!wb.pl,
-      ab: wb.ab,
+      ab: knownAb(wb.ab),
       pool: wb.pool,
       idx,
       ...st,
@@ -257,6 +262,7 @@ const act2 = WORLDS.flatMap((w) =>
       ...(wb.fx ? { fx: wb.fx } : {}),
       ...(wb.exam ? { exam: wb.exam } : {}),
       ...(wb.duo ? { duo: wb.duo } : {}),
+      ...(wb.dolls ? { dolls: wb.dolls } : {}),
     };
   }),
 );
@@ -366,7 +372,11 @@ for (const w of WORLDS)
   for (const b of w.bosses) {
     LORE[b.name] = b.lore;
     if (b.win) WIN_LORE[b.name] = b.win;
-    if (b.forms) FORMS[b.name] = b.forms;
+    // у формы ab — ключ или список ключей; неизвестные (мира ещё нет) отбрасываются
+    if (b.forms)
+      FORMS[b.name] = b.forms.map((f) =>
+        Array.isArray(f.ab) ? { ...f, ab: knownAb(f.ab) } : f.ab && !AB[f.ab] ? { ...f, ab: undefined } : f,
+      );
   }
 /** Ответная атака на ошибку (`bossAttack` в battle/effects.js): вид и цвета [светлый, средний, тёмный]. */
 export const ATTACK = {

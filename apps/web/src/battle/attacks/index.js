@@ -2,3 +2,5 @@
 import "./sand.js";
 import "./banana.js";
 import "./drop.js";
+import "./pixel.js";
+import "./inkwave.js";

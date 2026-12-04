@@ -1,0 +1,115 @@
+/* Взлом: неоновый кодовый замок поверх кнопок (или поля ввода), точки 1 → 2 → 3 в случайных ячейках */
+.lockpad {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  right: -6px;
+  min-height: calc(100% + 12px); /* точки и подсказка не налезают друг на друга: замок растёт вниз */
+  z-index: 5;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  padding: 6px 10px 4px 34px;
+  background:
+    repeating-linear-gradient(0deg, rgba(122, 252, 255, 0.07) 0 2px, transparent 2px 5px),
+    linear-gradient(135deg, #160b2e, #0b1430);
+  border: 3px solid #ff4fd8;
+  box-shadow:
+    0 0 0 2px #0b1430,
+    0 0 14px #ff4fd8,
+    inset 0 0 12px rgba(122, 252, 255, 0.35);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  animation: lockin 0.28s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.lockpad .padlock {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  width: 18px;
+  height: 14px;
+  margin-top: -4px;
+  background: #ffd23f;
+  border: 2px solid #5a3a00;
+}
+.lockpad .padlock::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: -12px;
+  width: 8px;
+  height: 9px;
+  border: 3px solid #c9d3e3;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+}
+.lockpad .cells {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 4px;
+  min-height: 96px;
+}
+.lockpad .dot {
+  justify-self: center;
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid #7afcff;
+  background: radial-gradient(circle at 40% 35%, #2a3f6a, #0b1430 70%);
+  color: #7afcff;
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 0 10px #7afcff;
+  touch-action: none;
+}
+.lockpad .dot.on {
+  border-color: #3dff7a;
+  color: #0b1430;
+  background: #3dff7a;
+  box-shadow: 0 0 14px #3dff7a;
+}
+.lockpad small {
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
+  color: #ffd0f4;
+  pointer-events: none;
+}
+.typer .lockpad .cells {
+  min-height: 80px;
+}
+.typer .lockpad .dot {
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+.lockpad.open {
+  pointer-events: none;
+  animation: lockout 0.38s forwards;
+}
+@keyframes lockin {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@keyframes lockout {
+  to {
+    opacity: 0;
+    transform: scaleY(0.1);
+    filter: brightness(2.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lockpad,
+  .lockpad.open {
+    animation: none;
+  }
+}
