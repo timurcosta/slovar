@@ -26,6 +26,23 @@ const CRYSTAL = ["#2a0a3a", "#4a1a6a", "#7a3aa0", "#b060d0", "#e88af0", "#ffc8f8
 const STAR = ["#0b0f3a", "#1b2f7a", "#2f55c8", "#7a4fd6", "#c77dff", "#e8c8ff", "#fff3a0", "#ffffff"];
 const GOLD = ["#5a2a00", "#a0560a", "#e08a10", "#ffc23a", "#ffe680", "#fff6c8", "#ffffff"];
 
+/**
+ * Эффект pixelfx, сжатый по ширине в k раз: у смерча ширина воронки не задаётся опциями, а на всю сцену он закрывает
+ * героя. Рисовальщик pixelfx переводит x эффекта в кадр через знак зеркала fx — его и масштабируем (копию вендора не правим).
+ */
+function narrow(mod, k) {
+  const wrap = (fn) =>
+    fn &&
+    ((p, t, o) => {
+      const f = p.fx;
+      p.fx = f * k;
+      fn(p, t, o);
+      p.fx = f;
+    });
+  return { meta: mod.meta, drawBack: wrap(mod.drawBack), draw: wrap(mod.draw) };
+}
+const slimTornado = narrow(tornado, 0.55);
+
 /** Точки сцены: ноги и грудь босса, перед героем. */
 function spots() {
   const h = rel(heroCv),
@@ -47,7 +64,7 @@ const SUPERS = {
     const { bossFeet } = spots();
     sfx.whoosh(true);
     setTimeout(() => sfx.vortex(), 150);
-    vfx.pfx(tornado, bossFeet, {
+    vfx.pfx(slimTornado, bossFeet, {
       height: 38,
       palette: SAND,
       dust: SAND_DUST,

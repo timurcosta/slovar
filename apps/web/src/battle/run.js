@@ -35,7 +35,7 @@ import { sfx, tone } from "../audio/sfx.js";
 import { duckMusic, nextBattleTrack, stopMusic } from "../audio/music.js";
 import { bossCv, drawFighters, heroCv, renderHUD } from "./hud.js";
 import { TYPE_TIME, clearRound, later, nextQ, renderCharge, wordQueue } from "./round.js";
-import { chestFx, rel, victoryFx } from "./effects.js";
+import { chestFx, rel, trophyFx, victoryFx } from "./effects.js";
 import * as vfx from "./vfx.js";
 import { DIFF_NAME, applyDiff, diffMul } from "./difficulty.js";
 import { toast } from "../ui/toast.js";
@@ -232,9 +232,32 @@ function worldPrize(w, b, chest) {
     P.owned[it.id] = 1;
     G.items.push(it.name);
     if (i === 0) chest.item = it;
+    // Клинок Владыки Слова — свой большой показ на экране конца Акта 2 (bladeReveal), остальное — тостом
+    else if (it.id === "wordblade") G.newBlade = it;
     else setTimeout(() => toast(`Трофей: ${it.name}!`, "ach"), 2600 + i * 800);
   });
   save();
+}
+/** Клинок Владыки Слова после первой победы над Императором: появляется после сундука, герой с клинком в золотом свете. */
+function bladeReveal(it) {
+  drawHero($("blade-cv"), showcaseEquip(P.equip, it));
+  $("btn-blade").onclick = () => {
+    P.equip.weapon = it.id;
+    save();
+    drawFighters();
+    renderHUD();
+    $("btn-blade").textContent = "Клинок в руке!";
+    $("btn-blade").disabled = true;
+    sfx.crit();
+  };
+  later(() => {
+    const box = $("blade-box");
+    if (!box) return;
+    box.classList.remove("pending");
+    sfx.level();
+    later(() => sfx.fanfare(true), 350);
+    trophyFx($("blade-cv"), "#ffd23f");
+  }, 2600);
 }
 /** Строка о бонусах снаряжения за этого босса: чтобы «+25% монет» было видно, а не только написано. */
 function bonusHTML() {
@@ -266,6 +289,7 @@ export function startBoss(b) {
   G.forms = b.forms || FORMS[b.name] || [];
   G.formN = 0;
   G.final = G.forms.length > 0 && b.pool === "b"; // у финальных боссов своя музыка
+  G.music = b.music || null; // а у Императора — совсем своя (TRACKS.emperor)
   G.hp = b.hp0 ?? b.hp;
   G.hpLag = 0;
   G.lastTricks = [];
@@ -492,9 +516,11 @@ export function bossDown() {
     confetti(lastCampaign ? 260 : 150, lastCampaign ? 3600 : 2600);
     if (lastCampaign) {
       // финал Акта 2: перо, сундук и яйцо видно, пока ребёнок сам не нажмёт «Дальше»
-      ov.innerHTML = `${cheer}<p>${esc(b.name)} ${defeatedWord(b)}!</p>${WIN_LORE[G.name0] ? `<p class="lore">${loreText(WIN_LORE[G.name0])}</p>` : ""}${chestBox}<p><b>Акт 2 пройден!</b> Дальше ждёт Башня.</p>
+      ov.innerHTML = `${cheer}<p>${esc(b.name)} ${defeatedWord(b)}!</p>${WIN_LORE[G.name0] ? `<p class="lore">${loreText(WIN_LORE[G.name0])}</p>` : ""}${chestBox}${G.newBlade ? `<div class="bladebox pending" id="blade-box"><span class="rar">Трофей Акта 2</span><canvas id="blade-cv"></canvas><b>Клинок Владыки Слова</b><span class="note">Оружие героя, спасшего Словарь. С каждым верным ответом он становится сильнее!</span><button class="btn gold" id="btn-blade">Взять Клинок</button></div>` : ""}<p><b>Акт 2 пройден!</b> Дальше ждёт Башня.</p>
         <button class="btn primary" id="btn-next">Дальше</button>`;
       openChest(chest, tier, reward);
+      if (G.newBlade) bladeReveal(G.newBlade);
+      G.newBlade = null;
       paintEggDrop(ov, G.newEggs);
       G.newEggs = null;
       // первая победа: комикс конца Акта 2, потом итоги; повторная — сразу итоги

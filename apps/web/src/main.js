@@ -165,7 +165,11 @@ $("btn-mute").onclick = $("btn-mute-home").onclick = () => {
 };
 $("btn-music").onclick = $("btn-music-home").onclick = () => {
   // боевые треки по кругу, потом «выкл»; вне боя играет музыка экрана, её кнопка только включает и выключает
-  if (G) G.final = false; // перелистнул сам — играет выбранный, даже у финального босса
+  // перелистнул сам — играет выбранный, даже у финального босса и у Императора
+  if (G) {
+    G.final = false;
+    G.music = null;
+  }
   if (!settings.music) {
     settings.music = true;
     settings.track = TRACK_ORDER[0];

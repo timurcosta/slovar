@@ -324,6 +324,19 @@ export function chestFx(chestCv, col, item, ms) {
     ...(item ? [{ mod: fireworkBurst, at: [W / 2, H * 0.45], delay: ms + 250 }] : []),
   ]);
 }
+/** Трофей на экране победы (Клинок Владыки Слова): золотые искры и салют над холстом героя, без сундука. */
+export function trophyFx(heroCanvas, col) {
+  if (REDUCED || !heroCanvas) return;
+  const cv = document.createElement("canvas");
+  cv.className = "trophyfx";
+  heroCanvas.after(cv);
+  const W = 120,
+    H = 70;
+  vfx.playOn(cv, W, H, null, [
+    { mod: collectBurst, at: [W / 2, H - 12], delay: 0, palette: vfx.shades(col) },
+    { mod: fireworkBurst, at: [W / 2, H * 0.4], delay: 250 },
+  ]);
+}
 /** Победа над боссом: салют в окне сцены. */
 export function victoryFx() {
   const s = rel($("stage"));

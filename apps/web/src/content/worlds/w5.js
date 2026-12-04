@@ -154,6 +154,7 @@ export default {
       final: true, // финал Акта 2: жизни ×1.3, пол по урону 24, свой экран «Акт 2 пройден»
       scale: 1.06, // формы (Колосс, Император Хаоса) чуть крупнее, но не вылезают за край сцены
       fx: "emperor",
+      music: "emperor", // свой боевой трек «Император» (audio/music.js)
       exam: 0.4,
       atk: { k: "royal", c: ["#ffffff", "#ffe27a", "#5a3ad6"] },
       taunts: [
@@ -170,7 +171,7 @@ export default {
           name: "Чернильный Колосс",
           spr: "emperor2",
           pal: "emperor2",
-          scale: 1.1,
+          scale: 1.02, // на 360px при 1.1 упирался в правый край сцены
           ab: "monkey",
           say: "Вы разбудили Колосса!",
           atk: { k: "inkwave", big: true, c: INK },

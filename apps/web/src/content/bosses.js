@@ -260,6 +260,7 @@ const act2 = WORLDS.flatMap((w) =>
       final: !!wb.final,
       ...(wb.scale ? { scale: wb.scale } : {}),
       ...(wb.fx ? { fx: wb.fx } : {}),
+      ...(wb.music ? { music: wb.music } : {}),
       ...(wb.exam ? { exam: wb.exam } : {}),
       ...(wb.duo ? { duo: wb.duo } : {}),
       ...(wb.dolls ? { dolls: wb.dolls } : {}),
