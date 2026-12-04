@@ -100,6 +100,14 @@
     opacity: 0.03;
   }
 }
+/* Каска с фонарём на подлянке «Фонарик» (мир 3, battle/tricks/torch.css): пятно света ×1.5, но не всё слово */
+body.lamp .torchcover {
+  background: radial-gradient(
+    circle 63px at var(--tx, 18%) var(--ty, 50%),
+    rgba(255, 236, 160, 0.1) 0 55%,
+    rgba(10, 8, 24, 0.97) 100%
+  );
+}
 @media (prefers-reduced-motion: reduce) {
   .spun,
   .supbar.full i {

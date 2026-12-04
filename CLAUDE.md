@@ -407,7 +407,7 @@ YDB — при развёртывании в Yandex Cloud.
   Змейки (`PET_EGGS`, 150 ответов). Первая вещь — в сундук 3, остальные — тостом (`worldPrize` в `run.js`). Кто победил
   босса мира раньше, получает трофей при запуске (`grantPrizes` в `migrateProfile`).
 - **Умения** — поля вещей, их собирает `gear()`: `super`, `volley` (залп питомца), `ball7` (шар-щит), `heal10`,
-  `rage`, `wisdom` (Шлем Сфинкса: +3 с на слово после ошибки), `lamp` (Каска: в «Тьме» слово видно дольше), `counter`
+  `rage`, `wisdom` (Шлем Сфинкса: +3 с на слово после ошибки), `lamp` (Каска: пятно «Фонарика» ×1.5 через `body.lamp`, в «Тьме» слово видно дольше), `counter`
   (контрудар крыльев на уклоне), `revive: "full"`, `breakAll` (кирка бьёт оба щита панциря), `grow` (Клинок). В бою —
   `battle/gearfx.js` (хуки `gearOnCorrect`, `gearOnMiss`, `rageMul`, `mirageSaves`, `lianaSaves`, `wisdomTime`,
   `reviveWith` — по строке в `round.js`), правила без DOM — `progress/superrules.js` (тест `test/act2items.test.js`),

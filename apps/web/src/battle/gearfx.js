@@ -9,6 +9,7 @@ import { WORDBLADE, wordbladeStage } from "../content/worlditems.js";
 import { shownDmg } from "../content/rules.ts";
 import { P } from "../state/profile.ts";
 import { sfx } from "../audio/sfx.js";
+import { gear } from "../progress/gear.js";
 import { RAGE_MUL, every, raging, superExtra, superStep, volleyDmg } from "../progress/superrules.js";
 import { bossCv, drawFighters, renderHUD } from "./hud.js";
 import { healFx, pop } from "./effects.js";
@@ -150,6 +151,8 @@ export function lianaSaves(g) {
 }
 /** Начало боя с боссом: наборы миров срабатывают заново, ярость показывается заново. */
 export function gearBossStart() {
+  // Каска с фонарём: пятно «Фонарика» (мир 3) в полтора раза шире — gearfx.css, body.lamp
+  document.body.classList.toggle("lamp", !!gear().lamp);
   G.mirageUsed = false;
   G.lianaUsed = false;
   G.rageShown = false;

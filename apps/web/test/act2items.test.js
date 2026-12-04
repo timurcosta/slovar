@@ -39,10 +39,11 @@ describe("вещи миров открываются по ходу мира", ()
     }
   });
 
-  it("имена боссов, которые открывают вещи, совпадают с миром 1 в игре", () => {
-    const w1 = WORLDS.find((w) => w.n === 1),
-      names = w1.bosses.map((b) => b.name);
-    expect(SHOP_WORLDS[0]).toMatchObject({ first: names[0], fifth: names[4], boss: names[9] });
+  it("имена боссов, которые открывают вещи, совпадают с мирами в игре", () => {
+    for (const w of WORLDS) {
+      const names = w.bosses.map((b) => b.name);
+      expect(SHOP_WORLDS[w.n - 1]).toMatchObject({ first: names[0], fifth: names[4], boss: names[9] });
+    }
   });
 
   it("мир 1: до Верблюда всё закрыто, после него — сабля и аура, после Миража — ещё две", () => {
@@ -55,6 +56,17 @@ describe("вещи миров открываются по ходу мира", ()
     expect(w1.every((i) => !itemLocked(i, p))).toBe(true);
     expect(lockText(ITEM.carpet)).toBe("Пустыня: победи 5 боссов");
     expect(lockText(ITEM.sandsaber)).toBe("Пустыня: победи первого босса");
+  });
+
+  it("мир 3: Нетопырь открывает самоцветы и броненосца, Бур отдаёт кирку", () => {
+    if (bossIdx("Бур-Буквоед") < 0) return;
+    const p = { ...base(), beaten: upTo("Нетопырь Потёмкин") };
+    expect(ITEMS.filter((i) => i.world === 3 && !itemLocked(i, p)).map((i) => i.id)).toEqual([
+      "gemaura",
+      "armadillopet",
+    ]);
+    const w3 = WORLDS.find((w) => w.n === 3);
+    expect(prizesOf("Бур-Буквоед", w3.prize)).toEqual(["crystalpick"]);
   });
 
   it("башня вещи миров не открывает", () => {

@@ -1209,6 +1209,8 @@ async function act2W23Glance(p, shot) {
   await shot("09-idols-duo");
   await w23Boss(p, 66, "cave");
   await shot("10-drill-intro");
+}
+
 // мир 1: Верблюд побеждён — в лавке открылись Песчаная сабля и Песчаный вихрь; Сила 5 и котик — бой длинный,
 // супер-удар сабли успевает сработать
 const SHOP2_KID = {
