@@ -379,8 +379,11 @@ async function sashaScreens(p, shot, { expect }, full = true) {
   await tick(p);
   await shot("03-shop-helmet-dragon", [], { fullPage: true });
   expect((await p.textContent("#keeper-say")).includes("Драконий"), "Котофей молчит про набор");
-  // закрытая вещь выше 15 этажа: пока только башня (боссов миров ещё нет)
-  expect((await p.textContent('#items [data-try="spacehelm"]')).includes("Башня: 25 этаж"), "надпись замка");
+  // закрытая вещь 20–25 этажа: открывает башня или Сфинкс Загадкин (мир 1 Акта 2)
+  expect(
+    (await p.textContent('#items [data-try="spacehelm"]')).includes("Этаж 25 башни или Пустыня пройдена"),
+    "надпись замка",
+  );
   // надел Золотой костюм: «Золотой» 4/4 — золотой блеск
   await p.click('#tabs .tab[data-s="costume"]');
   await tick(p);
@@ -392,6 +395,9 @@ async function sashaScreens(p, shot, { expect }, full = true) {
   await p.click("#btn-shop-back");
   await tick(p, 600);
   await shot("05-home-gold");
+  // Тень пройдена — карта открыта на Пустыне; Тень — на вкладке «Акт 1»
+  await p.click('#map-worlds [data-g="act1"]');
+  await tick(p, 200);
   await p.click("#map .bcard[data-i='36']");
   await tick(p);
   await p.click("#btn-fight");
