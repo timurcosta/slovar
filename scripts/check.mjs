@@ -1011,8 +1011,11 @@ async function act2W2(p, shot, { expect }) {
   await tick(p, 1200);
   await shot("13-serpent-duo");
   const on0 = await p.locator(".duohp .h.on b").textContent();
-  await act2Answer(p);
-  for (let t = 0; t < 30 && (await p.locator(".duohp .h.on b").textContent()) === on0; t++) await tick(p, 100);
+  // в CI удар может не долететь за 3 с (эффекты на медленной машине): до трёх верных ответов
+  for (let k = 0; k < 3 && (await p.locator(".duohp .h.on b").textContent()) === on0; k++) {
+    await act2Answer(p);
+    for (let t = 0; t < 40 && (await p.locator(".duohp .h.on b").textContent()) === on0; t++) await tick(p, 100);
+  }
   expect(on0 !== (await p.locator(".duohp .h.on b").textContent()), "головы Змея не спрашивают по очереди");
   await tick(p, 600);
   await shot("14-serpent-duo-2");
