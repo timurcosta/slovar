@@ -24,7 +24,8 @@ describe("боссы", () => {
         expect(SPR[f.spr || b.spr], f.name).toBeTruthy();
         expect(PALS[f.pal || b.pal], f.name).toBeTruthy();
         expect(BLINK[f.pal || b.pal], f.name).toBeTruthy();
-        expect(AB[f.ab], f.name).toBeTruthy();
+        // у формы может быть и несколько подлянок сразу (Бур-Землетряс: караван и Комбо-щит)
+        for (const a of [].concat(f.ab)) expect(AB[a], `${f.name}: ${a}`).toBeTruthy();
       }
     }
   });

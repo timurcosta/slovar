@@ -112,7 +112,7 @@ export default {
     },
     {
       name: "Мираж Миражкин",
-      spr: "ghost",
+      spr: "mirage",
       pal: "mirage",
       ab: ["caravan", "scramble"],
       pool: "ab",

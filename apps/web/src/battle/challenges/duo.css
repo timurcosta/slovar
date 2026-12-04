@@ -1,0 +1,56 @@
+/* Дуэт: две полоски жизней вместо одной, светится та голова, что спрашивает */
+.bar.duo-off {
+  display: none;
+}
+.duohp {
+  display: flex;
+  gap: 6px;
+}
+.duohp .h {
+  flex: 1;
+  position: relative;
+  height: 16px;
+  min-width: 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  overflow: hidden;
+  transition: box-shadow 0.2s;
+}
+.duohp .h i {
+  position: absolute;
+  inset: 0;
+  background: var(--pen);
+  transform-origin: left;
+  transition: transform 0.35s steps(6);
+}
+.duohp .h b {
+  position: relative;
+  display: block;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fff;
+  text-shadow:
+    1px 1px 0 var(--ink),
+    -1px 0 0 var(--ink);
+}
+.duohp .h.on {
+  box-shadow:
+    0 0 0 2px var(--gold),
+    0 0 10px var(--gold);
+}
+.duohp .h.on b::before {
+  content: "▶ ";
+}
+.duohp .h.gone {
+  opacity: 0.5;
+}
+.duohp .h.gone b {
+  color: var(--ink-soft);
+  text-shadow: none;
+  text-decoration: line-through;
+}

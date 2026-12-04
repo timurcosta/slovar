@@ -2,8 +2,10 @@
 // атаки, арена, описания новых подлянок (для AB), миньоны. Кампания = Акт 1 (content/bosses.js) + боссы миров
 // по порядку: новый мир добавляется одной строкой сюда, индексы прежних боссов не сдвигаются.
 import W1 from "./w1.js";
+import W2 from "./w2.js";
+import W3 from "./w3.js";
 
-export const WORLDS = [W1];
+export const WORLDS = [W1, W2, W3];
 
 /** Комикс начала Акта 2 (после Тени Короля): кадры как в ui/screens/intro.js. */
 export const ACT2_STORY = [

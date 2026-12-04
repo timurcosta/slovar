@@ -1,0 +1,39 @@
+/* Фонарик: темнота поверх слова, светлое пятно там, где палец или мышь */
+.word.torchy {
+  touch-action: none; /* водить пальцем, а не листать страницу */
+}
+.torchcover {
+  position: absolute;
+  inset: -8px -6px;
+  z-index: 3;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  background: radial-gradient(
+    circle 42px at var(--tx, 18%) var(--ty, 50%),
+    rgba(255, 236, 160, 0.1) 0 55%,
+    rgba(10, 8, 24, 0.97) 100%
+  );
+  box-shadow: inset 0 0 0 3px #2a2446;
+  transition: opacity 0.15s;
+  animation: torchin 0.3s ease-out;
+}
+.torchcover.flash {
+  opacity: 0;
+}
+.torchcover.lit {
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.word.torchy .tip {
+  z-index: 4;
+  color: #ffe27a;
+}
+@keyframes torchin {
+  from {
+    opacity: 0;
+  }
+}

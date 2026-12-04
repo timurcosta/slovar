@@ -569,8 +569,10 @@ export function nextQ() {
   }
   $("feedback").textContent = "";
   $("feedback").className = "feedback";
+  // вызовы могут подменить подлянки на это слово (Дуэт: подлянки той головы, что спрашивает)
+  const asked = chal(G, "ask");
   // робопёс-сторож отогнал подлянки: в этом слове способности босса не срабатывают
-  const ab = G.guard ? [] : G.boss.ab;
+  const ab = G.guard ? [] : asked || G.boss.ab;
   G.guard = false;
   const still = () => G && G.qid === qid && !G.locked;
   const RT = roundTime() * 1000;
@@ -996,13 +998,14 @@ function changeForm(f) {
   if (!G || G.hp <= 0) return;
   const n = ++G.formN;
   const ab = G.boss.ab.filter((a) => a !== "enrage");
-  if (f.ab && !ab.includes(f.ab)) ab.push(f.ab);
+  const fab = [].concat(f.ab || []); // форма может добавить и подлянку, и вызов (Бур-Землетряс: караван и Комбо-щит)
+  for (const a of fab) if (!ab.includes(a)) ab.push(a);
   if (G.boss.ab.includes("enrage")) ab.push("enrage");
-  if (f.ab === "armor" && !G.armorLeft) {
+  if (fab.includes("armor") && !G.armorLeft) {
     G.armorLeft = 2;
     $("boss-shields").innerHTML = '<i class="shield"></i>'.repeat(2);
   }
-  if (f.ab === "charge") G.charge = G.charge || 0;
+  if (fab.includes("charge")) G.charge = G.charge || 0;
   const b = rel(bossCv);
   vfx.transform([b.x + b.w / 2, b.y + b.h / 2]);
   formFx();
@@ -1027,6 +1030,8 @@ function changeForm(f) {
     $("boss-wrap").style.filter = f.filter || [G.boss.filter, "drop-shadow(0 0 6px #ffd23f)"].filter(Boolean).join(" ");
     $("boss-wrap").classList.add("form2");
     renderCharge();
+    if (f.fx !== undefined) $("boss-wrap").dataset.fx = f.fx;
+    chal(G, "form", f); // вызовы формы: Дуэт у Змея Двоеточие, Комбо-щит у Бура-Землетряса
     sfx.boom(true);
     pop(n > 1 ? "ТРЕТЬЯ ФОРМА!" : "ВТОРАЯ ФОРМА!", "crit form2", "50%");
     say(f.say);
@@ -1089,9 +1094,13 @@ function startRage() {
     cancelAnimationFrame(G.raf);
     G.raf = null;
   }
-  $("rage-wrap").hidden = !settings.timer;
+  const clock = settings.timer && !chal(G, "noclock"); // «Бой без часов»: полоски атаки нет
+  $("rage-wrap").hidden = !clock;
   $("rage-fill").style.transform = "scaleX(0)";
-  if (!settings.timer) return;
+  if (!clock) {
+    G.rage = null;
+    return;
+  }
   const T = roundTime() * 1000;
   G.rage = { T, t0: performance.now() };
   // Ускорение и Ярость видно на полоске: иначе ребёнок не замечает, что времени стало меньше
@@ -1260,6 +1269,8 @@ function resolve(ok, timeout) {
       dmg = 0;
       blocked = true;
     }
+    const cd = chal(G, "dmg", dmg, e); // вызовы меняют урон (Комбо-щит режет вдвое)
+    if (cd !== undefined) dmg = cd;
     logAnswer(e.word, true, stat(e.word, "right", !!G.type));
     chal(G, "hit", e);
     // в задании жизни — сердечки монстров: любой удар снимает ровно одно (TASK_U), числа урона те же
@@ -1432,6 +1443,7 @@ function resolve(ok, timeout) {
     G.bossMistakes++;
     logAnswer(e.word, false, stat(e.word, "wrong", !!G.type));
     G.mistakes[e.word] = (G.mistakes[e.word] || 0) + 1;
+    chal(G, "wrong", e); // вызовы: Комбо-щит отрастает, Дуэт сводит жизни голов
     // слово с ошибкой вернётся в этом же бою через 3–6 вопросов; у заданий свои правила (taskrules.ts)
     if (G.kind === "task") G.queue.splice(Math.min(2, G.queue.length), 0, e);
     else {

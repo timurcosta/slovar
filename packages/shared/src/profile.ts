@@ -29,6 +29,10 @@ export interface Totals {
   clutch?: number;
   errRuns?: number;
   newRuns?: number;
+  /** подлянки мира 2–3 (декабрь 2026): поймано мартышек, разбужен герой, собрано самоцветов */
+  monkeys?: number;
+  wakes?: number;
+  gems?: number;
 }
 
 export interface DailyQuest {

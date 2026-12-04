@@ -1,0 +1,91 @@
+/* Самоцветы: кристаллы на слове, нажатие — кристалл летит в мешочек у слова */
+.gemrock {
+  position: absolute;
+  z-index: 3;
+  width: 44px;
+  height: 52px;
+  margin-left: -22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transform: rotate(var(--r));
+  animation: gemgrow 0.28s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+.gemrock canvas {
+  width: 42px;
+  height: auto;
+  image-rendering: pixelated;
+  filter: hue-rotate(var(--h, 0deg)) drop-shadow(0 0 4px rgba(255, 255, 255, 0.85)) drop-shadow(2px 2px 0 #2a2446);
+}
+.gemrock.chipped {
+  pointer-events: none;
+  transition:
+    transform 0.35s cubic-bezier(0.5, 0, 0.8, 0.6),
+    opacity 0.35s;
+  transform: translate(var(--dx), var(--dy)) scale(0.35) rotate(180deg);
+  opacity: 0.6;
+}
+.gemrock.crumble {
+  pointer-events: none;
+  animation: gemcrumble 0.5s forwards;
+}
+/* мешочек самоцветов справа от слова */
+.gembag {
+  position: absolute;
+  right: -2px;
+  top: -10px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px 2px 4px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0;
+  line-height: 1;
+  color: #fff;
+  background: #5a3418;
+  border: 2px solid var(--ink);
+  border-radius: 0 0 10px 10px;
+  pointer-events: none;
+  animation: gemgrow 0.25s ease-out;
+}
+.gembag canvas {
+  width: 14px;
+  height: auto;
+  image-rendering: pixelated;
+}
+.gembag.got {
+  animation: gemgot 0.3s ease-out;
+}
+.gembag.gone {
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+@keyframes gemgrow {
+  from {
+    transform: scale(0) rotate(var(--r, 0deg));
+  }
+}
+@keyframes gemgot {
+  50% {
+    transform: scale(1.35);
+  }
+}
+@keyframes gemcrumble {
+  to {
+    transform: translateY(18px) rotate(var(--r)) scale(0.5);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gemrock,
+  .gembag {
+    animation: none;
+  }
+}

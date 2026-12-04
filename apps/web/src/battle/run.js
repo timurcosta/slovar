@@ -327,7 +327,7 @@ export function startBoss(b) {
     ${b.intro || ""}
     ${b.diff ? `<p class="note"><b>${b.diff === "b" ? "Сложный" : "Средний"} режим:</b> босс злее обычного</p>` : ""}
     ${b.ab.length ? `<ul>${b.ab.map((a) => `<li>${AB[a].n}: ${esc(AB[a].d)}</li>`).join("")}</ul>` : b.training || b.task ? "" : b.spr === "ralina" ? "<p>Добрая, но строгая. Разминка перед настоящими монстрами! Победишь, и она тебя чем-то угостит.</p>" : "<p>Разминка!</p>"}
-    ${b.task ? "" : `<p class="note">Жизни ${shownDmg(b.hp)} · время ${introTime(b, g)} · слова: ${DIFF_NAME[settings.words] || "по боссам"}</p>`}
+    ${b.task ? "" : `<p class="note">Жизни ${shownDmg(b.hp)} · ${chal(G, "noclock") ? "без часов" : "время " + introTime(b, g)} · слова: ${DIFF_NAME[settings.words] || "по боссам"}</p>`}
     <button class="btn primary" id="btn-fight">Бой!</button>`;
   drawBoss($("intro-cv"), b);
   $("intro-cv").style.filter = b.filter || "";

@@ -101,6 +101,31 @@
   }
 }
 
+/* Бур-Землетряс трясётся и трясёт землю */
+#boss-wrap[data-fx="quake"]:not(.angry, .morphing) {
+  animation: quake 0.22s linear infinite;
+}
+@keyframes quake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-2px, 1px);
+  }
+  50% {
+    transform: translate(1px, -1px);
+  }
+  75% {
+    transform: translate(2px, 1px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #boss-wrap[data-fx="quake"] {
+    animation: none;
+  }
+}
+
 /* экран «Акт 1 пройден» */
 .actdone {
   font-family: var(--font-pixel);

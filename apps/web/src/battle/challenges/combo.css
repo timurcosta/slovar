@@ -1,0 +1,53 @@
+/* Комбо-щит: прозрачный пузырь-щит перед боссом и три огонька серии над ним */
+.comboshield {
+  position: absolute;
+  inset: 4% -6% 0 -10%;
+  z-index: 3;
+  pointer-events: none;
+}
+.comboshield > span {
+  position: absolute;
+  inset: 0;
+  border: 3px solid rgba(160, 230, 255, 0.95);
+  border-radius: 46% 46% 12% 12%;
+  background: radial-gradient(
+    ellipse at 35% 25%,
+    rgba(255, 255, 255, 0.45) 0 12%,
+    rgba(120, 200, 255, 0.18) 40%,
+    rgba(80, 160, 255, 0.08) 100%
+  );
+  box-shadow:
+    0 0 10px rgba(120, 220, 255, 0.8),
+    inset 0 0 12px rgba(120, 220, 255, 0.6);
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+.comboshield > b {
+  position: absolute;
+  left: 50%;
+  top: -18px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 2px 5px;
+  background: #1a2a4a;
+  border: 2px solid var(--ink);
+}
+.comboshield > b i {
+  width: 10px;
+  height: 10px;
+  background: #3a4a6a;
+  border: 1px solid #0a1428;
+}
+.comboshield > b i.on {
+  background: #ffd23f;
+  box-shadow: 0 0 6px #ffd23f;
+}
+.comboshield.down > span {
+  opacity: 0;
+  transform: scale(1.25);
+}
+.comboshield.down > b {
+  opacity: 0.4;
+}

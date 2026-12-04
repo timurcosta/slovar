@@ -829,8 +829,11 @@ async function act2Sphinx(p, shot, { expect }) {
   await shot("16-sphinx-victory");
   await tick(p, 1000);
   await shot("17-sphinx-chest");
+  // мир 2 открылся: «Открыт новый босс», «Дальше» ведёт к Мартышке
+  expect((await p.textContent("#boss-over")).includes("Мартышка Списушка"), "после Сфинкса не открылся мир 2");
   await p.click("#btn-next");
   await tick(p, 600);
+  expect((await p.textContent("#boss-name")) === "Мартышка Списушка", "«Дальше» после Сфинкса не ведёт в джунгли");
   await setPlay(p, "pick");
   await act2Gallery(p);
 }
@@ -857,6 +860,333 @@ async function act2Glance(p, shot) {
   await p.click("#btn-fight");
   await tick(p, 800);
   await shot("07-sphinx-fight");
+}
+
+// миры 2–3: пустыня пройдена (Сфинкс побеждён) — открыты джунгли; второй — уже в пещерах
+const ACT2_KID_W2 = {
+  ...ACT2_KID,
+  profile: { ...ACT2_KID.profile, rv: 4, act2Seen: 1, unlocked: 56, beaten: Array.from({ length: 47 }, (_, i) => i) },
+};
+const ACT2_KID_W3 = {
+  ...ACT2_KID,
+  profile: { ...ACT2_KID.profile, rv: 4, act2Seen: 1, unlocked: 66, beaten: Array.from({ length: 57 }, (_, i) => i) },
+};
+/** С главной в бой с боссом i, сначала вкладка его мира на карте (group — ключ мира: jungle, cave). */
+async function w23Boss(p, i, group) {
+  if (await has(p, "#s-game:not([hidden])")) await p.click("#btn-quit");
+  await tick(p, 600);
+  if (!(await has(p, `#map .bcard[data-i='${i}']`))) {
+    await p.click(`#map-worlds .wtab[data-g='${group}']`);
+    await tick(p, 200);
+  }
+  await p.click(`#map .bcard[data-i='${i}']`);
+  await tick(p);
+}
+/** Верные ответы, пока не появится sel (форма, победа). */
+async function answerUntil(p, sel, n = 50) {
+  for (let k = 0; k < n && !(await has(p, sel)); k++) {
+    await act2Answer(p);
+    for (let t = 0; t < 26 && !(await has(p, sel)); t++) await tick(p, 100);
+  }
+  return has(p, sel);
+}
+/** Каждый босс мира в окне знакомства — крупно (только окно). */
+async function w23Gallery(p, from, to, group) {
+  for (let i = from; i <= to; i++) {
+    await w23Boss(p, i, group);
+    await p.locator("#boss-over").screenshot({ path: path.join(outDir, `act2-boss-${i}.png`), animations: "disabled" });
+  }
+  await p.click("#btn-quit");
+  await tick(p, 600);
+}
+const answered = (p) => has(p, "#opts .okb, #opts .badb");
+const heartsLeft = async (p) => +((await p.getAttribute("#hearts", "aria-label")) || "").replace(/\D+(\d+).*/, "$1");
+/** Мир 2: Мартышка (палец, клавиша, «Пишу сам»), Сонная песенка (палец, клавиша, «Пишу сам»), Бой без часов, Змей и Дуэт. */
+async function act2W2(p, shot, { expect }) {
+  await enter(p);
+  await tick(p, 1100);
+  await p.locator("#map-worlds").scrollIntoViewIfNeeded();
+  await shot("01-map-jungle");
+  // Мартышка: утащила кнопку, часы стоят; нажатие на мартышку — кнопка вернулась, ответа не было
+  await w23Boss(p, 47, "jungle");
+  await shot("02-monkey-intro");
+  await p.click("#btn-fight");
+  await until(p, ".monkeythief");
+  await tick(p, 300);
+  expect(await has(p, "#rage-wrap.held"), "пока мартышка с кнопкой, часы не стоят");
+  expect(await has(p, "#opts .opt.stolen"), "мартышка не утащила кнопку");
+  await shot("03-monkey");
+  await tick(p, 700);
+  await shot("03b-monkey-branch");
+  await p.click(".monkeythief", { force: true });
+  await tick(p, 150);
+  expect(!(await has(p, "#opts .opt.stolen")), "нажатие на мартышку не вернуло кнопку");
+  expect(!(await answered(p)), "нажатие на мартышку ушло в ответ");
+  await shot("04-monkey-caught");
+  await act2Answer(p);
+  await tick(p, 2500);
+  await act2Answer(p); // второе слово без мартышки (та же подлянка не два слова подряд)
+  await tick(p, 2500);
+  await until(p, ".monkeythief");
+  const k = (await has(p, "#opt0.stolen")) ? "1" : "2";
+  await p.keyboard.press(k);
+  await tick(p, 100);
+  expect(!(await has(p, "#opts .opt.stolen")), "клавиша кнопки не вернула её у мартышки");
+  expect(!(await answered(p)), "клавиша кнопки под мартышкой ушла в ответ");
+  await act2Answer(p);
+  await tick(p, 2500);
+  await act2Answer(p);
+  await tick(p, 2500);
+  await until(p, ".monkeythief");
+  await tick(p, 3700); // мартышке надоело — бросила сама
+  expect(!(await has(p, "#opts .opt.stolen")), "мартышка не бросила кнопку сама");
+  // «Пишу сам»: мартышка утащила поле, любая клавиша — вернула, буква не напечаталась
+  await setPlay(p, "type");
+  await w23Boss(p, 47, "jungle");
+  await p.click("#btn-fight");
+  await until(p, ".monkeythief");
+  await tick(p, 300);
+  await shot("05-monkey-type");
+  await p.keyboard.press("k");
+  await tick(p, 150);
+  expect(!(await has(p, "#typer.stolen")), "в «Пишу сам» клавиша не вернула поле");
+  expect((await p.inputValue("#type-in")) === "", "клавиша возврата поля напечаталась в нём");
+  await setPlay(p, "pick");
+  // Ленивец: часов нет (в окне знакомства «без часов»), герой засыпает, будим пальцем и клавишей
+  await w23Boss(p, 49, "jungle");
+  expect((await p.textContent("#boss-over")).includes("без часов"), "в окне знакомства Ленивца нет «без часов»");
+  await shot("06-sloth-intro");
+  await p.click("#btn-fight");
+  await until(p, ".wakezone");
+  await tick(p, 400);
+  expect(await p.locator("#rage-wrap").isHidden(), "у Ленивца видна полоска атаки");
+  expect(await has(p, ".fighter.asleep"), "герой не уснул");
+  await shot("07-sleep");
+  await p.click("#opt0", { force: true });
+  await tick(p, 100);
+  expect(!(await answered(p)), "спящий герой ответил кнопкой");
+  await p.click(".wakezone");
+  await tick(p, 100);
+  await shot("08-sleep-tap");
+  await p.click(".wakezone");
+  await tick(p, 150);
+  expect(!(await has(p, ".fighter.asleep")), "два нажатия на героя не разбудили его");
+  await act2Answer(p);
+  await tick(p, 2500);
+  await act2Answer(p);
+  await tick(p, 2500);
+  await until(p, ".wakezone");
+  await p.keyboard.press("x");
+  await tick(p, 80);
+  await p.keyboard.press("1");
+  await tick(p, 150);
+  expect(!(await has(p, ".fighter.asleep")), "две клавиши не разбудили героя");
+  expect(!(await answered(p)), "клавиша будильника ушла в ответ");
+  // ошибка у Ленивца снимает 2 сердца (Двойной удар)
+  const h0 = await heartsLeft(p);
+  await act2Answer(p, false);
+  await tick(p, 1500);
+  await shot("09-sloth-double");
+  expect(h0 - (await heartsLeft(p)) === 2, "ошибка у Ленивца сняла не 2 сердца");
+  // «Пишу сам»: сонная песенка закрывает поле
+  await setPlay(p, "type");
+  await w23Boss(p, 49, "jungle");
+  await p.click("#btn-fight");
+  await until(p, ".wakezone");
+  await tick(p, 400);
+  await shot("10-sleep-type");
+  await p.keyboard.press("a");
+  await p.keyboard.press("b");
+  await tick(p, 150);
+  expect(!(await has(p, ".fighter.asleep")), "в «Пишу сам» клавиши не разбудили героя");
+  expect((await p.inputValue("#type-in")) === "", "клавиши будильника напечатались в поле");
+  await setPlay(p, "pick");
+  // Змей Многоточие → Змей Двоеточие: две головы, две полоски, спрашивают по очереди
+  await w23Boss(p, 56, "jungle");
+  await shot("11-serpent-intro");
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  await shot("12-serpent-fight");
+  expect(await answerUntil(p, ".duohp"), "Змей не стал Двоеточием (нет Дуэта)");
+  await tick(p, 1200);
+  await shot("13-serpent-duo");
+  const on0 = await p.locator(".duohp .h.on b").textContent();
+  await act2Answer(p);
+  for (let t = 0; t < 30 && (await p.locator(".duohp .h.on b").textContent()) === on0; t++) await tick(p, 100);
+  expect(on0 !== (await p.locator(".duohp .h.on b").textContent()), "головы Змея не спрашивают по очереди");
+  await tick(p, 600);
+  await shot("14-serpent-duo-2");
+  expect(await answerUntil(p, ".duohp .h.gone"), "у Змея не пала ни одна голова");
+  await tick(p, 900);
+  await shot("15-serpent-one-head");
+  expect(await answerUntil(p, "#boss-cv.shattered"), "Змей не побеждён");
+  await tick(p, 1300);
+  await shot("16-serpent-victory");
+  await tick(p, 1000);
+  await shot("17-serpent-chest");
+  expect((await p.textContent("#boss-over")).includes("Нетопырь Потёмкин"), "после Змея не открылся мир 3");
+  await p.click("#btn-next");
+  await tick(p, 600);
+  await w23Gallery(p, 47, 56, "jungle");
+}
+/** Мир 3: Фонарик (мышь, клавиша, сам), Самоцветы (палец, клавиша, «Пишу сам»), Комбо-щит, Истуканы, Бур с формами. */
+async function act2W3(p, shot, { expect }) {
+  await enter(p);
+  await tick(p, 1100);
+  await p.locator("#map-worlds").scrollIntoViewIfNeeded();
+  await shot("01-map-cave");
+  // Фонарик: темно, часы стоят; мышь двигает пятно, клавиша — вспышка
+  await w23Boss(p, 57, "cave");
+  await shot("02-bat-intro");
+  await p.click("#btn-fight");
+  await until(p, ".torchcover");
+  await tick(p, 400);
+  expect(await has(p, "#rage-wrap.held"), "в темноте часы не стоят");
+  await shot("03-torch");
+  const box = await p.locator(".torchcover").boundingBox();
+  await p.mouse.move(box.x + box.width * 0.7, box.y + box.height / 2);
+  await tick(p, 100);
+  await shot("04-torch-spot");
+  await p.keyboard.press("x");
+  await tick(p, 200);
+  expect(await has(p, ".torchcover.flash"), "клавиша не дала вспышку");
+  expect(!(await answered(p)), "клавиша вспышки ушла в ответ");
+  await shot("05-torch-flash");
+  await tick(p, 3500);
+  expect(!(await has(p, ".torchcover:not(.lit)")), "свет не вернулся сам");
+  await act2Answer(p);
+  await tick(p, 2500);
+  // Самоцветы: первый на пропуске; нажатия откалывают, кристаллы летят в мешочек
+  await w23Boss(p, 58, "cave");
+  await p.click("#btn-fight");
+  await until(p, ".gemrock");
+  await tick(p, 400);
+  expect(await has(p, "#rage-wrap.held"), "под самоцветами часы не стоят");
+  await shot("06-gems");
+  const n = await p.locator(".gemrock:not(.chipped)").count();
+  for (let i = 0; i < n; i++) {
+    await p.locator(".gemrock:not(.chipped)").first().click({ force: true });
+    await tick(p, 120);
+  }
+  await tick(p, 250);
+  await shot("07-gems-bag");
+  expect(!(await has(p, ".gemrock:not(.chipped)")), "нажатия не откололи все самоцветы");
+  expect(!(await answered(p)), "нажатие на самоцвет ушло в ответ");
+  expect(+(await p.locator(".gembag b").textContent()) === n, "мешочек не посчитал самоцветы");
+  await act2Answer(p);
+  await tick(p, 2500);
+  await act2Answer(p);
+  await tick(p, 2500);
+  await until(p, ".gemrock");
+  for (let i = 0; i < 5; i++) {
+    await p.keyboard.press("x");
+    await tick(p, 80);
+  }
+  expect(!(await has(p, ".gemrock:not(.chipped)")), "клавиши не откололи самоцветы");
+  expect(!(await answered(p)), "клавиша самоцвета ушла в ответ");
+  // «Пишу сам»: самоцветы и фонарик над словом, клавиши печатают
+  await setPlay(p, "type");
+  await w23Boss(p, 58, "cave");
+  await p.click("#btn-fight");
+  await until(p, ".gemrock");
+  await tick(p, 400);
+  await shot("08-gems-type");
+  await p.keyboard.type("к");
+  await tick(p, 100);
+  expect((await p.inputValue("#type-in")) === "к", "в «Пишу сам» буква не напечаталась под самоцветами");
+  await w23Boss(p, 57, "cave");
+  await p.click("#btn-fight");
+  await until(p, ".torchcover");
+  await tick(p, 400);
+  await shot("09-torch-type");
+  await setPlay(p, "pick");
+  // Тролль: Комбо-щит режет удар; три верных подряд — щит лопнул; ошибка — отрос
+  await w23Boss(p, 59, "cave");
+  await shot("10-troll-intro");
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  expect(await has(p, ".comboshield:not(.down)"), "у Тролля нет Комбо-щита");
+  await shot("11-combo");
+  for (let i = 0; i < 3; i++) {
+    await act2Answer(p);
+    await tick(p, 2600);
+  }
+  expect(await has(p, ".comboshield.down"), "три верных подряд не сломали Комбо-щит");
+  await shot("12-combo-broke");
+  await act2Answer(p, false);
+  await tick(p, 1500);
+  expect(await has(p, ".comboshield:not(.down)"), "после ошибки Комбо-щит не отрос");
+  await shot("13-combo-regrow");
+  // Истуканы: Дуэт с первого слова
+  await w23Boss(p, 65, "cave");
+  await shot("14-idols-intro");
+  await p.click("#btn-fight");
+  await tick(p, 900);
+  expect((await p.locator(".duohp .h").count()) === 2, "у Истуканов нет двух полосок");
+  await shot("15-idols-duo");
+  await act2Answer(p);
+  await tick(p, 2700);
+  await shot("16-idols-duo-2");
+  // Бур-Буквоед: Мега-Бур, потом Бур-Землетряс с Комбо-щитом, победа
+  await w23Boss(p, 66, "cave");
+  await shot("17-drill-intro");
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  await shot("18-drill-fight");
+  expect(await answerUntil(p, "#boss-wrap.form2"), "Бур не превратился");
+  await tick(p, 1200);
+  await shot("19-drill-mega");
+  expect(await answerUntil(p, "#boss-wrap[data-fx='quake']"), "Бур не стал Землетрясом");
+  await tick(p, 1200);
+  expect(await has(p, ".comboshield"), "у Бура-Землетряса нет Комбо-щита");
+  await shot("20-drill-quake");
+  expect(await answerUntil(p, "#boss-cv.shattered", 70), "Бур не побеждён");
+  await tick(p, 1300);
+  await shot("21-drill-victory");
+  await tick(p, 1000);
+  await shot("22-drill-chest");
+  await p.click("#btn-next");
+  await tick(p, 600);
+  await w23Gallery(p, 57, 66, "cave");
+}
+/** Миры 2–3 на другом экране: карта, Мартышка, сон, фонарик, самоцветы, Комбо-щит, Дуэт Истуканов. */
+async function act2W23Glance(p, shot) {
+  await enter(p);
+  await tick(p, 1100);
+  await p.locator("#map-worlds").scrollIntoViewIfNeeded();
+  await shot("01-map-cave");
+  await w23Boss(p, 47, "jungle");
+  await shot("02-monkey-intro");
+  await p.click("#btn-fight");
+  await until(p, ".monkeythief");
+  await tick(p, 900);
+  await shot("03-monkey");
+  await w23Boss(p, 49, "jungle");
+  await p.click("#btn-fight");
+  await until(p, ".wakezone");
+  await tick(p, 400);
+  await shot("04-sleep");
+  await w23Boss(p, 57, "cave");
+  await p.click("#btn-fight");
+  await until(p, ".torchcover");
+  await tick(p, 400);
+  await shot("05-torch");
+  await w23Boss(p, 58, "cave");
+  await p.click("#btn-fight");
+  await until(p, ".gemrock");
+  await tick(p, 400);
+  await shot("06-gems");
+  await w23Boss(p, 59, "cave");
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  await shot("07-combo");
+  await w23Boss(p, 65, "cave");
+  await shot("08-idols-intro");
+  await p.click("#btn-fight");
+  await tick(p, 900);
+  await shot("09-idols-duo");
+  await w23Boss(p, 66, "cave");
+  await shot("10-drill-intro");
 }
 
 const SCENARIOS = [
@@ -1487,6 +1817,25 @@ const SCENARIOS = [
     storage: ACT2_STORAGE,
     viewport: { width: 1440, height: 900 },
     run: act2Glance,
+  },
+  // мир 2: Мартышка и Сонная песенка пальцем, мышью и клавиатурой, в обоих режимах; Бой без часов; Змей и Дуэт
+  { name: "act2-w2", kid: ACT2_KID_W2, storage: ACT2_STORAGE, run: act2W2 },
+  // мир 3: Фонарик и Самоцветы, Комбо-щит, Дуэт Истуканов, Бур с двумя формами
+  { name: "act2-w3", kid: ACT2_KID_W3, storage: ACT2_STORAGE, run: act2W3 },
+  // миры 2–3 на маленьком телефоне и на большом экране
+  {
+    name: "act2-w23-small",
+    kid: ACT2_KID_W3,
+    storage: ACT2_STORAGE,
+    viewport: { width: 360, height: 640 },
+    run: act2W23Glance,
+  },
+  {
+    name: "act2-w23-desktop",
+    kid: ACT2_KID_W3,
+    storage: ACT2_STORAGE,
+    viewport: { width: 1440, height: 900 },
+    run: act2W23Glance,
   },
   // маленький телефон (iPhone SE и узкие Android): всё должно влезать по ширине
   { name: "small", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 360, height: 640 }, run: bigScreens },

@@ -13,10 +13,10 @@
 .word .syl .calf {
   position: absolute;
   left: 50%;
-  bottom: -14px;
-  width: 40px;
+  bottom: -17px;
+  width: 50px;
   height: auto;
-  margin-left: -20px;
+  margin-left: -25px;
   image-rendering: pixelated;
   pointer-events: none;
 }
