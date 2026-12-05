@@ -126,6 +126,12 @@ const NOW = new Date("2026-10-15T10:00:00");
 const GAME_URL = "https://d5dc1pebpoct5vvkti5h.l5v6loqa.apigw.yandexcloud.net/";
 const SECRET = "check";
 
+/** Раскрыть раздел настроек кабинета (кабинет помнит раскрытые: клик по раскрытому свернул бы его). */
+async function openSect(t, id) {
+  if (!(await t.evaluate((i) => document.querySelector(`.sect[data-sect="${i}"]`).open, id)))
+    await t.click(`.sect[data-sect="${id}"] > summary`);
+}
+
 /** Игра и API с пустой базой. */
 async function site() {
   const store = new MemoryStore();
@@ -2660,7 +2666,7 @@ if (wanted("online")) {
     await t.waitForSelector("#settings");
     // настройки — свёрнутые разделы с текущим значением в заголовке
     await tutor.shot("06a-settings-folded");
-    const sect = (id) => t.click(`.sect[data-sect="${id}"] > summary`);
+    const sect = (id) => openSect(t, id);
     await sect("words");
     await t.click('label.mode:has(input[value="custom"])');
     // свои слова с подсказками репетитора: ученик увидит подсказку после ошибки
@@ -2758,7 +2764,12 @@ if (wanted("online")) {
     await t.waitForSelector(".ttabs");
     await t.click('.ttab[href$="/settings"]');
     await t.waitForSelector("#settings");
-    await t.click('.sect[data-sect="answer"] > summary');
+    // раскрытые разделы кабинет помнит: «Как отвечает» раскрыт с прошлого раза
+    expect(
+      await t.evaluate(() => document.querySelector('.sect[data-sect="answer"]').open),
+      "кабинет не запомнил раскрытый раздел настроек",
+    );
+    await openSect(t, "answer");
     await t.click('label.mode:has(input[name="answer"][value="type"])');
     await t.click("#settings button[type=submit]");
     await t.waitForSelector("#set-msg.okm");
@@ -2964,7 +2975,7 @@ if (wanted("online")) {
     await tutor.shot("15b-tasks-phone", [], { fullPage: true });
     await t.click('.ttab[href$="/settings"]');
     await t.waitForSelector("#settings");
-    await t.click('.sect[data-sect="lim"] > summary');
+    await openSect(t, "lim");
     await tutor.shot("15c-settings-phone", [], { fullPage: true });
     await t.goto(online.base + "tutor.html#/");
     await t.waitForSelector('.scard[data-id="kid-VET234"]');

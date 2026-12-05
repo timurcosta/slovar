@@ -126,8 +126,38 @@ export function bindAccess(s: Student) {
   };
 }
 
+// какие разделы раскрыты — запоминается в браузере репетитора (общим списком для всех учеников);
+// «Удалить ученика» не запоминается, чтобы не стоял раскрытым
+const OPEN_KEY = "tutor_open_sects";
+const openSects = (): string[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(OPEN_KEY) || "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+};
+const isOpen = (id: string, section: string | undefined) => id === section || openSects().includes(id);
+/** Раскрыл или свернул раздел — запомнить. */
+function keepOpen(root: ParentNode) {
+  root.querySelectorAll<HTMLDetailsElement>("details.sect[data-sect]").forEach((d) => {
+    const id = d.dataset.sect!;
+    if (id === "delete") return;
+    d.addEventListener("toggle", () => {
+      const set = new Set(openSects());
+      if (d.open) set.add(id);
+      else set.delete(id);
+      try {
+        localStorage.setItem(OPEN_KEY, JSON.stringify([...set]));
+      } catch {
+        /* приватный режим: просто не запоминаем */
+      }
+    });
+  });
+}
+
 const sect = (id: string, title: string, value: string, body: string, open: boolean) =>
-  `<details class="panel sect" data-sect="${id}"${open ? " open" : ""}>
+  `<details class="panel sect" data-sect="${id}"${open || openSects().includes(id) ? " open" : ""}>
       <summary><b>${title}</b><span class="sv" id="sv-${id}">${esc(value)}</span></summary>
       <div class="sect-in">${body}</div>
     </details>`;
@@ -194,11 +224,11 @@ export function renderSettingsTab(root: HTMLElement, s: Student, section: string
         <span class="msg" id="set-msg"></span>
       </div>
     </form>
-    <details class="panel sect" data-sect="homework"${section === "homework" ? " open" : ""}>
+    <details class="panel sect" data-sect="homework"${isOpen("homework", section) ? " open" : ""}>
       <summary><b>Код домашки</b><span class="sv" id="sv-homework">${esc(homeworkStatus(s.homework, s))}</span></summary>
       <div class="sect-in" id="hw"></div>
     </details>
-    <details class="panel sect" data-sect="access"${section === "access" ? " open" : ""}>
+    <details class="panel sect" data-sect="access"${isOpen("access", section) ? " open" : ""}>
       <summary><b>Вход и имя</b><span class="sv">код, имя</span></summary>
       <div class="sect-in">
         ${accessHTML(s)}
@@ -294,6 +324,7 @@ export function renderSettingsTab(root: HTMLElement, s: Student, section: string
     }
   };
 
+  keepOpen(root);
   mountHomework(q("#hw"), s, () => (q("#sv-homework").textContent = homeworkStatus(s.homework, s)));
   bindAccess(s);
   q<HTMLFormElement>("#rename").onsubmit = async (ev) => {
