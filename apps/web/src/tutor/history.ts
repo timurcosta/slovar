@@ -27,6 +27,7 @@ export function kindText(e: BattleLog): string {
   if (e.k === "err") return "Работа над ошибками";
   if (e.k === "new") return "Новые слова";
   if (e.k === "task") return `Задание: ${e.b}`;
+  if (e.k === "duel") return `Дуэль: ${e.b}`;
   return `Кампания: ${e.b}`;
 }
 

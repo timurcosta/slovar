@@ -6,6 +6,7 @@ import { today } from "../lib/date.js";
 import { levelOf } from "../progress/levels.ts";
 import { TOKEN, api, app, hardNow, learned, loadStudents, msg, seen, todayOf } from "./common.ts";
 import { taskCell } from "./tasks.ts";
+import { raidLineHTML } from "./arena.ts";
 import { type Flag, attention, attentionScore, weekCell, weekReport } from "./report.ts";
 
 /** Порядок списка: care — сначала те, кому нужно внимание; name — по имени. Запоминается на устройстве. */
@@ -62,6 +63,7 @@ function draw(list: Student[], onLogout: () => void) {
             : ""
         }
       </div>
+      ${raidLineHTML(list)}
       <div class="panel" id="add-panel"${list.length ? " hidden" : ""}>
         <h2>Новый ученик</h2>
         <form class="pinrow" id="add">

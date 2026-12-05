@@ -1714,6 +1714,222 @@ async function act2W45Glance(p, shot) {
   await shot("08-colossus");
 }
 
+// ---------- arena: Арена — босс недели и дуэль с призраком героя одноклассника ----------
+// Сегодня NOW (2026-10-15, четверг) — неделя 2026-W42, прошлая — W41. Учитель включил Арену Маше, Саше и Пете,
+// Диме — нет: его не видно и его удары не считаются. На прошлой неделе Маша и Саша добили босса — Маше награда.
+const ARENA_DRAGON = {
+  weapon: "dragonblade",
+  armor: "dragonarmor",
+  helmet: "dragonhelm",
+  back: "dragonwings",
+  pet: "minidragon",
+  aura: "dragonfire",
+  costume: "school",
+};
+const ARENA_KIDS = [
+  {
+    name: "Маша",
+    code: "ARN234",
+    settings: { social: true, words: "custom", customWords: ACT2_WORDS.join("\n") },
+    profile: { ...VETERAN, name: "Маша", raid: { wk: "2026-W42", hits: 30, last: { wk: "2026-W41", hits: 50 } } },
+  },
+  {
+    name: "Саша",
+    code: "ARN235",
+    settings: { social: true },
+    profile: {
+      ...VETERAN,
+      ...VETERAN_LOG,
+      name: "Саша",
+      xp: 120000,
+      equip: ARENA_DRAGON,
+      look: { hair: "h3", skin: "s2", eye: "auto", style: "classic" },
+      petXp: { minidragon: 2400 },
+      raid: { wk: "2026-W42", hits: 140, last: { wk: "2026-W41", hits: 280 } },
+    },
+  },
+  {
+    name: "Петя",
+    code: "ARN236",
+    settings: { social: true },
+    profile: {
+      ...VETERAN,
+      name: "Петя",
+      xp: 3000,
+      equip: { ...VETERAN.equip, weapon: "blaster", pet: "cat", costume: "ninja" },
+      raid: { wk: "2026-W42", hits: 60 },
+    },
+  },
+  {
+    name: "Дима",
+    code: "ARN237",
+    profile: { ...VETERAN, name: "Дима", raid: { wk: "2026-W42", hits: 500 } },
+  },
+];
+const ARENA_GUEST = { sb2_profile: { name: "Гость", storySeen: 1, xp: 120, coins: 30, rv: 4, xpv: 2 } };
+
+/** Дуэль: дождаться слова (или конца дуэли) и ответить; true — дуэль кончилась (окно итога). */
+async function duelStep(p, right) {
+  const end = "#boss-over:not([hidden]) :is(.victory, .duel-lost)",
+    ready = "#opt0:not([disabled]):visible, #type-go:not([disabled]):visible";
+  for (let t = 0; t < 80 && !(await has(p, end)) && !(await has(p, ready)); t++) await tick(p, 100);
+  if (await has(p, end)) return true;
+  await act2Answer(p, right);
+  await tick(p, 300);
+  return false;
+}
+
+async function arena(p, shot, { store, expect }) {
+  const base = new URL(p.url()).origin + "/";
+  for (const k of ARENA_KIDS) await addKid(store, k);
+  const ls = (k) => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), k);
+  const tiles = () => p.locator(".tiles").scrollIntoViewIfNeeded();
+
+  // гость: плитка «войди по коду», на Арене — только приглашение войти
+  await enter(p);
+  await p.click("#btn-guest");
+  await tick(p, 1200);
+  await tiles();
+  await shot("01-guest-tiles");
+  expect((await p.textContent("#arena-sub")) === "войди по коду", "у гостя на плитке Арены нет «войди по коду»");
+  await p.click("#btn-arena");
+  await tick(p);
+  expect(
+    (await p.textContent("#arena-body")).includes("Войди по коду от учителя"),
+    "гость видит Арену, а не «войди по коду»",
+  );
+  await shot("02-guest-arena");
+
+  // Маша входит по коду: с /me приходит босс недели и награда за прошлую неделю (сундук 3 + 200 монет)
+  await p.click("#btn-arena-join");
+  await tick(p);
+  await p.fill("#join-in", "arn234");
+  const me = p.waitForResponse((r) => r.url().endsWith("/api/me") && r.request().method() === "GET");
+  await p.click("#join-form button[type=submit]");
+  await me;
+  await tick(p, 1500);
+  await shot("03-joined-reward");
+  const prof = await ls("sb2_profile");
+  expect(prof.raidPaid === "2026-W41", `награда за прошлую неделю не выдана: raidPaid ${prof.raidPaid}`);
+  expect(prof.coins >= VETERAN.coins + 200 + 25 + 54, `монеты за босса недели не пришли: ${prof.coins}`);
+  const raid = await ls("sb_raid");
+  expect(
+    raid && raid.hp === 450 && raid.hits === 230 && raid.mine === 30,
+    `босс недели с сервера не тот: ${JSON.stringify(raid && { hp: raid.hp, hits: raid.hits, mine: raid.mine })}`,
+  );
+  expect(!JSON.stringify(raid).includes("Дима"), "в боссе недели виден ученик без Арены");
+  await tiles();
+  await shot("04-home-tiles");
+
+  // Арена: босс недели с вкладами и одноклассники (без Димы)
+  const kids = p.waitForResponse((r) => r.url().endsWith("/api/me/arena"));
+  await p.click("#btn-arena");
+  await kids;
+  await tick(p, 600);
+  await shot("05-arena");
+  await shot("05b-arena-full", [], { fullPage: true });
+  const cards = await p.locator(".gcard b").allTextContents();
+  expect(cards.join() === "Саша,Петя", `на Арене не те одноклассники: ${cards.join()}`);
+  expect((await p.textContent(".raid-left")).includes("220"), "нет «до победы ещё 220 верных ответов»");
+  const arenaLs = JSON.stringify(await ls("sb_arena"));
+  for (const bad of ["ARN23", "dlog", "stats", "coins", "kid-"])
+    expect(!arenaLs.includes(bad), `одноклассники пришли с лишним: ${bad}`);
+
+  // дуэль с призраком Саши: значок призрака на полоске, удар призрака, победа и «реванш»
+  await p.click('[data-duel="0"]');
+  await tick(p);
+  await shot("06-duel-intro");
+  expect((await p.textContent("#boss-over h2")) === "Призрак Саши", "в окне знакомства не «Призрак Саши»");
+  await p.click("#btn-fight");
+  await tick(p, 300);
+  await shot("07-duel-word");
+  expect(await has(p, ".ghost-mark"), "на полоске атаки нет значка призрака");
+  // ждём, пока призрак ответит верно раньше героя (на каком-то из первых слов), и ловим удар
+  let struck = false;
+  for (let w = 0; w < 6 && !struck; w++) {
+    for (let t = 0; t < 80 && !struck; t++) {
+      await tick(p, 100);
+      struck = await has(p, ".ghost-mark.hit");
+    }
+    if (struck) {
+      await tick(p, 250);
+      await shot("08-ghost-strikes");
+    }
+    if (!struck) await duelStep(p, true);
+  }
+  expect(struck, "призрак ни разу не ударил");
+  for (let i = 0; i < 40 && !(await duelStep(p, true)); i++);
+  await tick(p, 1500);
+  await shot("09-duel-win");
+  expect(
+    (await p.textContent("#boss-over")).includes("Призрак Саши говорит: реванш!"),
+    "после победы нет «Призрак Саши говорит: реванш!»",
+  );
+  const after = await ls("sb2_profile");
+  expect(
+    after.duels?.n === 1 && Object.values(after.duels.w || {})[0] === 1,
+    `победа в дуэли не записана: ${JSON.stringify(after.duels)}`,
+  );
+  expect(after.hist.at(-1).k === "duel", "дуэль не попала в журнал боёв");
+
+  // реванш и поражение: «Призрак Саши в этот раз сильнее. Реванш?»
+  await p.click("#btn-duel-again");
+  await tick(p);
+  await p.click("#btn-fight");
+  for (let i = 0; i < 60 && !(await duelStep(p, false)); i++);
+  await tick(p, 1200);
+  await shot("10-duel-lost");
+  expect(
+    (await p.textContent("#boss-over")).includes("Призрак Саши в этот раз сильнее. Реванш?"),
+    "после поражения нет «в этот раз сильнее. Реванш?»",
+  );
+
+  // маленький телефон: Арена целиком
+  await p.setViewportSize({ width: 360, height: 640 });
+  await p.click("#btn-duel-arena");
+  await tick(p, 600);
+  await shot("11-arena-360");
+  await shot("11b-arena-360-full", [], { fullPage: true });
+  await p.click("#btn-arena-back");
+  await tick(p, 600);
+  await tiles();
+  await shot("12-home-tiles-360");
+
+  // кабинет: строка босса недели над списком и переключатель Арены в настройках ученика
+  const tutor = await openPage("arena-tutor", base + "tutor.html", {}, { width: 1024, height: 900 });
+  try {
+    const t = tutor.p;
+    await t.fill("#pass", "secret");
+    await t.click("#login button[type=submit]");
+    await t.waitForSelector(".scard");
+    await tutor.shot("01-list");
+    const line = await t.textContent(".raidline");
+    expect(line.includes("из 450") && line.includes("больше всех — Саша"), `строка босса недели в кабинете: ${line}`);
+    await t.goto(base + "tutor.html#/s/kid-ARN237/settings");
+    await t.waitForSelector("#arena-on", { state: "attached" });
+    await openSect(t, "arena");
+    await tutor.shot("02-arena-off");
+    const patch = t.waitForResponse((r) => r.url().endsWith("/kid-ARN237") && r.request().method() === "PATCH");
+    await t.click(".sect[data-sect=arena] .hw-switch");
+    await patch;
+    await t.waitForSelector("#arena-msg.okm");
+    await tutor.shot("03-arena-on");
+    expect((await store.getStudent("kid-ARN237")).settings.social === true, "переключатель Арены не сохранился");
+    await t.goto(base + "tutor.html#/s/kid-ARN234");
+    await t.waitForSelector(".raidline");
+    expect(
+      (await t.textContent(".raidline")).includes("по боссу недели"),
+      "в обзоре ученика нет вклада в босса недели",
+    );
+    await tutor.shot("04-overview", [], { fullPage: true });
+  } catch (e) {
+    await tutor.shot("FAILED");
+    throw e;
+  } finally {
+    await tutor.ctx.close();
+  }
+}
+
 const SCENARIOS = [
   {
     // учитель завёл ученика «Тест» с кодом ABC234, ученик открывает игру впервые
@@ -2421,6 +2637,9 @@ const SCENARIOS = [
   { name: "tablet", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 820, height: 1180 }, run: bigScreens },
   { name: "laptop", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 1024, height: 768 }, run: bigScreens },
   { name: "desktop", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 1440, height: 900 }, run: bigScreens },
+  // Арена: гость видит «войди по коду», Маша входит — награда за босса прошлой недели, босс недели с вкладами,
+  // дуэль с призраком Саши (удар призрака, победа, реванш и поражение), 360 px, кабинет: строка и переключатель
+  { name: "arena", storage: ARENA_GUEST, run: arena },
 ];
 
 const tick = (p, ms = 400) => p.clock.runFor(ms);

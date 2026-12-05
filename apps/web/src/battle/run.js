@@ -54,6 +54,8 @@ import { gearBossStart } from "./gearfx.js";
 import { grantEggs } from "../state/migrations.ts";
 import { itemLocked, openedByBoss } from "../progress/unlocks.js";
 import { paintEggDrop } from "../ui/screens/eggs.js";
+import { raidHit } from "../progress/raid.ts";
+import { duelDown, duelLost } from "./duel.js";
 
 /** Время на ответ для окна знакомства: «по росту» бывает и выбор, и ввод (ввод дольше в TYPE_TIME раз). */
 function introTime(b, g) {
@@ -391,6 +393,7 @@ export function startBoss(b) {
 /** Ответ в журнал текущего боя: ok — верно, learned — слово стало выученным (stat). */
 export function logAnswer(word, ok, learned) {
   if (G && G.log) journal.logAnswer(G.log, word, ok, !!G.type, learned);
+  if (ok && G && !G.sandbox) raidHit(); // Арена: верный ответ в любом бою — удар по боссу недели
 }
 /** Конец боя (одного босса) для журнала: победа, поражение, выход, лимит. Бой без ответов не пишется. */
 function finishLog(won) {
@@ -403,6 +406,7 @@ export function bossDown() {
   if (chal(G, "down")) return; // вызов продолжает бой: в Матрёшке внутри ещё кукла
   finishLog(true);
   if (G.kind === "task") return taskDown();
+  if (G.kind === "duel") return duelDown(); // дуэль с призраком: свой финал (battle/duel.js)
   clearRound();
   const b = G.boss,
     g = gear();
@@ -596,6 +600,7 @@ export function bossDown() {
   }, 1100);
 }
 export function endGame(won) {
+  if (!won && G.kind === "duel") return duelLost(); // «Призрак в этот раз сильнее. Реванш?» — прямо на арене
   stopGame(false);
   if (!won) sfx.lose();
   const isRecord = G.score > P.best;

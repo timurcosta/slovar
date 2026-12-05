@@ -21,6 +21,7 @@ import { addScreen, show } from "../ui/screens.js";
 import { home } from "../ui/screens/home.js";
 import { showAct2End, showAct2Story, showStory } from "../ui/screens/intro.js";
 import { showTitle } from "../ui/screens/title.js";
+import { startDuel } from "../battle/duel.js";
 
 const TABS = [
   ["bosses", "Боссы"],
@@ -169,12 +170,35 @@ function screensTab(body) {
     <button class="btn small" id="dev-story">История</button>
     <button class="btn small" id="dev-home">Главная</button>
     <button class="btn small" id="dev-act2">Комикс Акта 2</button>
-    <button class="btn small" id="dev-act2end">Конец Акта 2</button></div>`;
+    <button class="btn small" id="dev-act2end">Конец Акта 2</button>
+    <button class="btn small" id="dev-duel">Дуэль с призраком</button></div>`;
   $("dev-title").onclick = showTitle;
   $("dev-story").onclick = showStory;
   $("dev-home").onclick = home;
   $("dev-act2").onclick = () => showAct2Story();
   $("dev-act2end").onclick = () => showAct2End();
+  // выдуманный одноклассник (Арена): профиль после боя вернётся как был, как в песочнице
+  $("dev-duel").onclick = () => {
+    if (!backup) backup = { p: JSON.parse(JSON.stringify(P)), stats: JSON.parse(JSON.stringify(stats)) };
+    bar.hidden = false;
+    startDuel({
+      id: "dev-ghost",
+      name: "Саша",
+      lvl: 18,
+      acc: 0.85,
+      pet: 600,
+      equip: {
+        weapon: "lasersword",
+        armor: "cyber",
+        helmet: "knight",
+        back: "wings",
+        pet: "minidragon",
+        aura: "sparks",
+        costume: "school",
+      },
+      look: { hair: "h3", skin: "auto", eye: "auto", style: "classic" },
+    });
+  };
 }
 
 /** Бой-песочница: снимок профиля, экипировка из меню, огромный запас жизней у босса. */

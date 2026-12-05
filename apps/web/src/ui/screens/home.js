@@ -30,6 +30,7 @@ import { hwLeftHTML, renderHomework } from "./homework.js";
 import { growHTML, maybeHatch, paintEggs } from "./eggs.js";
 import { setsWorn } from "../../content/sets.js";
 import { hwLocked } from "../../progress/homework.ts";
+import { renderArenaTile } from "./arena.js";
 
 export function heroCard(prefix) {
   const { l, frac, need } = xpProgress(P.xp);
@@ -202,6 +203,7 @@ export function renderHome() {
   $("btn-tower").disabled = !towerOpen();
   $("tower-sub").textContent = towerOpen() ? (P.towerBest ? `этаж ${P.towerBest}` : "открыта!") : "с 6-го босса";
   $("awards-sub").textContent = `${Object.keys(P.ach).length} из ${ACH.length}`;
+  renderArenaTile(); // Арена: «войди по коду», «закрыта» или сколько осталось у босса недели
   renderTaskCards();
   setTimeout(maybeNote, 500); // записка от Ралины: новое задание или напоминание раз в день
   $("home-qstrip").innerHTML = questStrip();
