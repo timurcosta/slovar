@@ -243,6 +243,20 @@ for (const [kind, makeStore] of factories) {
       expect(((await call("GET", "/me", undefined, k)).body as MeResponse).settings).toEqual({});
     });
 
+    it("темы боёв: знакомые id по порядку, незнакомые отбрасываются, пусто — поля нет", async () => {
+      const { call, tutor } = await setup();
+      const t = await tutor();
+      const st = (await call("POST", "/tutor/students", { name: "Петя" }, t)).body as Student;
+      const url = `/tutor/students/${st.id}`;
+      const k = (await call("POST", "/join", { code: st.code })).body.token;
+      const me = async () => ((await call("GET", "/me", undefined, k)).body as MeResponse).settings;
+      expect((await call("PATCH", url, { settings: { topics: "vowel" } }, t)).status).toBe(400);
+      await call("PATCH", url, { settings: { topics: ["tsya", "zzz", "dict", "vowel", "vowel"] } }, t);
+      expect((await me()).topics).toEqual(["dict", "vowel", "tsya"]);
+      await call("PATCH", url, { settings: { topics: ["zzz"] } }, t);
+      expect(await me()).toEqual({});
+    });
+
     it("репетитор задаёт задания, ученик их получает", async () => {
       const { call, tutor } = await setup();
       const t = await tutor();

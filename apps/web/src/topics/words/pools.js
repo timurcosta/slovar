@@ -1,7 +1,9 @@
-// Наборы слов для боя: по классам, слова учителя, работа над ошибками, новые слова.
+// Наборы слов для боя: по классам, слова учителя, работа над ошибками, новые слова, темы (topics/index.ts).
 import { W12, W34 } from "./lists.js";
 import { parseEntry, parseList, splitEntries } from "./parse.ts";
-import { errorWords } from "./schedule.ts";
+import { buildQueue, errorWords } from "./schedule.ts";
+import { TOPIC, TOPIC_WORDS, withTopics } from "../index.ts";
+import { isLearned } from "../../content/rules.ts";
 import { stats } from "../../state/stats.ts";
 import { LS } from "../../state/storage.ts";
 import { settings } from "../../state/settings.ts";
@@ -17,6 +19,10 @@ export function setCustomRaw(v) {
 export const customPool = () => splitEntries(customRaw).map(parseEntry).filter(Boolean);
 export function poolFor(b) {
   if (b.pool === "train" && G && G.trainPool) return G.trainPool;
+  // темы от репетитора (settings.topics): их слова вперемешку со словарными или вместо них
+  return withTopics(dictPool(b), settings.topics);
+}
+function dictPool(b) {
   if (settings.words === "custom") {
     const c = customPool();
     if (c.length) return c;
@@ -28,7 +34,8 @@ export function poolFor(b) {
 }
 // работа над ошибками: недавние и частые ошибки (errorWords в schedule.ts)
 export function errWords() {
-  return errorWords(PAB.concat(settings.words === "custom" ? customPool() : []), stats, Date.now());
+  // слова тем — всегда: тренировка по теме открыта и без репетитора, её ошибки тоже нужно исправлять
+  return errorWords(PAB.concat(settings.words === "custom" ? customPool() : [], TOPIC_WORDS), stats, Date.now());
 }
 export function newWords() {
   const base =
@@ -39,5 +46,20 @@ export function newWords() {
         : settings.words === "b"
           ? PB
           : PAB;
-  return base.filter((e) => !stats[e.word]);
+  return withTopics(base, settings.topics).filter((e) => !stats[e.word]);
+}
+/**
+ * Тренировка по теме: 20 слов в порядке боя (пора повторить, 3–5 новых, знакомые) — как в кампании,
+ * только из одной темы. freshLeft — сколько новых слов ещё можно сегодня (лимит учителя).
+ */
+export const topicTrainPool = (id, freshLeft) =>
+  buildQueue(TOPIC[id].list, stats, Date.now(), { random: Math.random, freshLeft }).slice(0, 20);
+/** Тема для ребёнка: выучено, с ошибками, всего. */
+export function topicProgress(id) {
+  const list = TOPIC[id].list;
+  return {
+    learned: list.filter((e) => stats[e.word] && isLearned(stats[e.word])).length,
+    errors: errorWords(list, stats, Date.now()).length,
+    total: list.length,
+  };
 }

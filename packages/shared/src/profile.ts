@@ -81,8 +81,8 @@ export interface TaskProgress {
   medal?: number;
 }
 
-/** Вид боя в журнале: кампания, башня, работа над ошибками, новые слова, задание репетитора. */
-export type BattleKind = "campaign" | "tower" | "err" | "new" | "task";
+/** Вид боя в журнале: кампания, башня, работа над ошибками, новые слова, задание репетитора, тренировка темы. */
+export type BattleKind = "campaign" | "tower" | "err" | "new" | "task" | "topic";
 
 /**
  * Ответ в журнале боя: [слово, код]. Код 0 — ошибка (или время вышло), 1 — верно выбором буквы,
@@ -214,6 +214,8 @@ export interface Settings {
   lim?: Record<string, number>;
   /** Режим ответа от репетитора (TutorSettings.answer); нет — как выбрал ученик в play. */
   answer?: "pick" | "type" | "grow";
+  /** Темы боя от репетитора (TutorSettings.topics); нет — только словарные слова. */
+  topics?: string[];
 }
 
 /** Содержимое кода сохранения. */

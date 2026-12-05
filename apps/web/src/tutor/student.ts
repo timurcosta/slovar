@@ -8,6 +8,7 @@ import type { Student } from "@repetitor/shared";
 import { esc } from "../lib/dom.js";
 import { today } from "../lib/date.js";
 import { type WordEntry } from "../topics/words/parse.ts";
+import { checkText, extraTopics } from "../topics/index.ts";
 import { LEARN_N } from "../content/rules.ts";
 import { TITLES, levelOf } from "../progress/levels.ts";
 import { TOTAL_WORDS, api, app, copyText, hardNow, learned, msg, plural, q, rawOf, seen, todayOf } from "./common.ts";
@@ -20,6 +21,7 @@ import {
   lessonText,
   lessonWords,
   parentReport,
+  topicLabel,
   unseenWords,
   weekReport,
 } from "./report.ts";
@@ -57,7 +59,7 @@ export async function renderStudent(id: string, tab: string) {
   const p = s.profile,
     lvl = p ? levelOf(p.xp) : 0;
   const line = p
-    ? `последний вход: ${seen(s.lastSeenAt)} · уровень ${lvl} · выучено ${learned(s)} из ${TOTAL_WORDS}`
+    ? `последний вход: ${seen(s.lastSeenAt)} · уровень ${lvl} · выучено ${learned(s)} из ${TOTAL_WORDS + extraTopics(s.settings?.topics).reduce((n, t) => n + t.list.length, 0)}`
     : "входа в игру по коду ещё не было";
   app.innerHTML = `
     <section class="screen">
@@ -87,6 +89,8 @@ const shortDay = (t: number) => new Date(t).toLocaleDateString("ru-RU", { day: "
 /** Слово с выделенными трудными буквами (для ответов репетитору). */
 const marked = (e: WordEntry) =>
   e.segs.map((sg, i) => ("t" in sg ? esc(sg.t) : e.slots.includes(i) ? `<u>${esc(sg.c)}</u>` : esc(sg.c))).join("");
+/** Слово в списке: у слов тем — подпись темы («вода безударная гласная»). */
+const wordCell = (w: string) => esc(w) + (topicLabel(w) ? ` <small class="wtopic">${esc(topicLabel(w))}</small>` : "");
 const check = (raw: string | null, word: string, on: boolean) =>
   raw
     ? `<input type="checkbox" class="hw" data-raw="${esc(raw)}"${on ? " checked" : ""} aria-label="${esc(word)}" />`
@@ -108,7 +112,7 @@ function wordsPanel(s: Student): string {
   const tr = (i: number, n: number, cells: string) => `<tr${i >= cut(n, ROWS_FIRST) ? " hidden" : ""}>${cells}</tr>`;
   const pastHTML = past.length
     ? `<details class="fold"><summary>Уже выучены, а ошибки были <b>${past.length}</b></summary>
-        <p class="wpast">${past.map(([w, x]) => `${esc(w)} <small>×${x.wrong}</small>`).join(", ")}</p></details>`
+        <p class="wpast">${past.map(([w, x]) => `${wordCell(w)} <small>×${x.wrong}</small>`).join(", ")}</p></details>`
     : "";
   const lists: [string, string, number, string][] = [
     [
@@ -123,7 +127,7 @@ function wordsPanel(s: Student): string {
               tr(
                 i,
                 hard.length,
-                `<td>${check(rawOf(w, custom), w, i < ROWS_FIRST)}</td><td>${esc(w)}</td><td class="n bad">${x.wrong}</td><td class="n">${x.right}</td>`,
+                `<td>${check(rawOf(w, custom), w, i < ROWS_FIRST)}</td><td>${wordCell(w)}</td><td class="n bad">${x.wrong}</td><td class="n">${x.right}</td>`,
               ),
             ),
           )
@@ -141,7 +145,7 @@ function wordsPanel(s: Student): string {
               tr(
                 i,
                 forget.length,
-                `<td>${check(rawOf(x.word, custom), x.word, i < ROWS_FIRST)}</td><td>${esc(x.word)}</td><td class="n">${esc(shortDay(x.at))}</td><td class="n bad">${x.stat.wrong}</td><td class="n">${x.stat.right}</td>`,
+                `<td>${check(rawOf(x.word, custom), x.word, i < ROWS_FIRST)}</td><td>${wordCell(x.word)}</td><td class="n">${esc(shortDay(x.at))}</td><td class="n bad">${x.stat.wrong}</td><td class="n">${x.stat.right}</td>`,
               ),
             ),
           )
@@ -191,7 +195,7 @@ function lessonHTML(s: Student): string {
       <tbody>${ws
         .map(
           (x, i) =>
-            `<tr><td class="ln">${i + 1}.</td><td class="lgap">${esc(gapped(x.entry))}</td><td class="lans">${marked(x.entry)} <small>${esc(why(x))}</small>${x.entry.hint ? `<i>${esc(x.entry.hint)}</i>` : ""}</td></tr>`,
+            `<tr><td class="ln">${i + 1}.</td><td class="lgap">${esc(gapped(x.entry))}</td><td class="lans">${marked(x.entry)} <small>${esc([why(x), topicLabel(x.word)].filter(Boolean).join(" · "))}</small>${checkText(x.entry) ? `<i>${esc(checkText(x.entry))}</i>` : ""}</td></tr>`,
         )
         .join("")}</tbody>
     </table></div>

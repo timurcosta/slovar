@@ -72,6 +72,32 @@ describe("режим ответа от репетитора", () => {
   });
 });
 
+describe("темы от репетитора", () => {
+  beforeEach(() => vi.unstubAllGlobals());
+
+  it("приходят в settings.topics: слова тем в бою вперемешку; сняли — снова только словарные; выход стирает", async () => {
+    const { sync, game, serve } = await load({ topics: ["dict", "vowel"] });
+    const pools = await import("../src/topics/words/pools.js");
+    const { TOPIC } = await import("../src/topics/index.ts");
+    await sync.pull();
+    expect(game.topics).toEqual(["dict", "vowel"]);
+    const boss = { pool: "a" };
+    expect(pools.poolFor(boss)).toHaveLength(pools.PA.length + TOPIC.vowel.list.length);
+    serve({ topics: ["pair"] });
+    await sync.pull();
+    expect(pools.poolFor(boss)).toEqual(TOPIC.pair.list);
+    expect(pools.newWords()).toHaveLength(TOPIC.pair.list.length);
+    serve({});
+    await sync.pull();
+    expect(game.topics).toBeUndefined();
+    expect(pools.poolFor(boss)).toBe(pools.PA);
+    serve({ topics: ["tsya"] });
+    await sync.pull();
+    await sync.logout();
+    expect(game.topics).toBeUndefined();
+  });
+});
+
 describe("код домашки", () => {
   beforeEach(() => vi.unstubAllGlobals());
 

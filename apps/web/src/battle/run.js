@@ -22,12 +22,13 @@ import { PALS, SPR } from "../content/sprites.js";
 import { shownDmg } from "../content/rules.ts";
 import { drawHero } from "../render/hero.js";
 import { drawBoss, drawSprite } from "../render/sprite.js";
-import { errWords, newWords } from "../topics/words/pools.js";
+import { errWords, newWords, topicProgress, topicTrainPool } from "../topics/words/pools.js";
+import { TOPIC, checkHTML } from "../topics/index.ts";
 import { P, giftRalina, save } from "../state/profile.ts";
 import { settings } from "../state/settings.ts";
 import { gear } from "../progress/gear.js";
 import { quest, touchDay } from "../progress/daily.js";
-import { blockedToday, ensureDay, limitReason } from "../progress/limits.js";
+import { blockedToday, ensureDay, freshLeft, limitReason } from "../progress/limits.js";
 import { addCoins, addXP, grantChest } from "../progress/rewards.js";
 import { hwBattle, hwLocked, hwUsedUp } from "../progress/homework.ts";
 import { checkAch } from "../progress/achievements.js";
@@ -111,9 +112,11 @@ export function homeworkStop() {
   pokeGate();
   return true;
 }
+/** Тренировка: «err» — работа над ошибками, «new» — новые слова, id темы (topics/index.ts) — по правилу. */
 export function startTraining(kind) {
   if (homeworkStop()) return;
-  const pool = kind === "err" ? errWords() : newWords().slice(0, 20);
+  const topic = TOPIC[kind];
+  const pool = topic ? topicTrainPool(kind, freshLeft()) : kind === "err" ? errWords() : newWords().slice(0, 20);
   if (!pool.length) {
     toast(kind === "err" ? "Слов с ошибками нет. Отлично!" : "Новых слов не осталось: все уже встречались!", "quest");
     return;
@@ -123,8 +126,19 @@ export function startTraining(kind) {
   G.trainPool = pool;
   const g = gear(),
     lvlIdx = Math.min(P.beaten.length, BOSSES.length - 1);
-  const b =
-    kind === "err"
+  const b = topic
+    ? {
+        ...topic.boss,
+        f: true,
+        ab: [],
+        pool: "train",
+        idx: lvlIdx,
+        lvl: BOSSES[lvlIdx].lvl,
+        topic: kind,
+        logName: topic.name, // в журнале — вид «topic» и название темы (кабинет: «Правило: Безударные гласные»)
+        intro: `<p class="lore">Тренировка «${esc(topic.name)}»: ${pool.length} ${plural(pool.length, ["слово", "слова", "слов"])}. ${topic.pre ? "Сначала подскажу проверочное слово, потом — сам!" : "Задай вопрос к слову!"}<br>${checkHTML(topic.sample)}</p>`,
+      }
+    : kind === "err"
       ? {
           name: "Тень Ошибок",
           spr: "ghost",
@@ -318,9 +332,9 @@ export function startBoss(b) {
     ? null
     : journal.startLog(
         Date.now(),
-        G.kind === "training" ? G.trainKind : G.kind,
+        G.kind === "training" ? (b.topic ? "topic" : G.trainKind) : G.kind,
         G.answer,
-        G.kind === "task" ? G.task.title : b.name,
+        G.kind === "task" ? G.task.title : b.logName || b.name,
         G.kind === "tower" ? b.floor : 0,
       );
   G.angryShown = false;
@@ -359,7 +373,7 @@ export function startBoss(b) {
   ov.hidden = false;
   ov.innerHTML = `<canvas id="intro-cv"></canvas><h2>${esc(b.name)}</h2>
     ${LORE[b.name] && G.kind !== "tower" ? `<p class="lore">${loreText(LORE[b.name])}</p>` : ""}
-    ${b.training ? `<p class="lore">${b.training === "err" ? `Тренировка: ${G.trainPool.length} ${plural(G.trainPool.length, ["слово", "слова", "слов"])}, в которых ты ошибался. Каждый верный ответ стирает ошибку из памяти Тени.` : `Тренировка: ${G.trainPool.length} ${plural(G.trainPool.length, ["слово", "слова", "слов"])}, которые ты ещё не встречал. Запоминай!`}</p>` : ""}
+    ${b.training && !b.topic ? `<p class="lore">${b.training === "err" ? `Тренировка: ${G.trainPool.length} ${plural(G.trainPool.length, ["слово", "слова", "слов"])}, в которых ты ошибался. Каждый верный ответ стирает ошибку из памяти Тени.` : `Тренировка: ${G.trainPool.length} ${plural(G.trainPool.length, ["слово", "слова", "слов"])}, которые ты ещё не встречал. Запоминай!`}</p>` : ""}
     ${b.intro || ""}
     ${b.diff ? `<p class="note"><b>${b.diff === "b" ? "Сложный" : "Средний"} режим:</b> босс злее обычного</p>` : ""}
     ${b.ab.length ? `<ul>${b.ab.map((a) => `<li>${AB[a].n}: ${esc(AB[a].d)}</li>`).join("")}</ul>` : b.training || b.task ? "" : b.spr === "ralina" ? "<p>Добрая, но строгая. Разминка перед настоящими монстрами! Победишь, и она тебя чем-то угостит.</p>" : "<p>Разминка!</p>"}
@@ -487,10 +501,12 @@ export function bossDown() {
       $("word").innerHTML = "";
       $("feedback").textContent = "";
       confetti(120, 2200);
-      const left = b.training === "err" ? errWords().length : newWords().length;
+      // тренировка по теме открыта всегда: «Ещё тренировка» есть, внизу — сколько выучено в теме
+      const tp = b.topic ? topicProgress(b.topic) : null;
+      const left = tp ? 1 : b.training === "err" ? errWords().length : newWords().length;
       ov.innerHTML = `<div class="victory"><b>ТРЕНИРОВКА ПРОЙДЕНА!</b><span>${P.name ? esc(P.name) + ", " : ""}так держать!</span></div>
         <p class="reward">+${bossCoins + chest.coins} монет${flawless ? " · без ошибок!" : ""}</p>
-        <p>${b.training === "err" ? (left ? `Осталось слов с ошибками: <b>${left}</b>` : "Все ошибки исправлены!") : left ? `Ещё не встречалось: <b>${left}</b>` : "Ты встретил все слова!"}</p>
+        <p>${tp ? `Выучено по правилу «${esc(TOPIC[b.topic].name)}»: <b>${tp.learned}</b> из ${tp.total}` : b.training === "err" ? (left ? `Осталось слов с ошибками: <b>${left}</b>` : "Все ошибки исправлены!") : left ? `Ещё не встречалось: <b>${left}</b>` : "Ты встретил все слова!"}</p>
         <div class="row" style="justify-content:center">${left ? `<button class="btn primary" id="btn-train-more">Ещё тренировка</button>` : ""}<button class="btn" id="btn-train-home">На главную</button></div>`;
       if (left)
         $("btn-train-more").onclick = () => {

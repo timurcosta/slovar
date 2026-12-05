@@ -74,6 +74,9 @@ function adopt(me: MeResponse, takeProgress: boolean) {
   // режим ответа: репетитор может и снять его — тогда снова решает ученик
   if (s.answer) settings.answer = s.answer;
   else delete settings.answer;
+  // темы боёв: репетитор может снять все — тогда снова только словарные
+  if (s.topics?.length) settings.topics = [...s.topics];
+  else delete settings.topics;
   saveSettings();
   if (takeProgress && me.profile) {
     replaceProfile(migrateProfile(me.profile));
@@ -220,6 +223,7 @@ export async function logout(): Promise<boolean> {
   settings.words = "auto";
   delete settings.lim;
   delete settings.answer;
+  delete settings.topics;
   saveSettings();
   setCustomRaw("");
   LS.set("sb_custom", "");

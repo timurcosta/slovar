@@ -19,6 +19,7 @@ import {
   parentReport,
   rawOf,
   recentMisses,
+  topicLabel,
   unseenWords,
   weekCell,
   weekReport,
@@ -359,5 +360,40 @@ describe("отчёт родителям", () => {
       "Петя: неделя в игре «Охотники за ошибками»\nНа этой неделе игры не было. Хорошо бы заходить каждый день хотя бы на 10 минут.",
     );
     expect(parentReport({ name: "Оля", profile: null }, TODAY, NOW)).toContain("Входа в игру по коду пока не было.");
+  });
+});
+
+describe("темы в кабинете", () => {
+  const stats: WordStats = {
+    вода: { right: 0, wrong: 2, streak: 0, last: NOW - DAY, lastWrong: NOW - DAY },
+    учиться: { right: 1, wrong: 1, streak: 0, last: NOW - DAY, lastWrong: NOW - DAY },
+  };
+  it("слово темы находится, у него подпись темы", () => {
+    expect(rawOf("вода")).toBe("в(о/а)да | вОды");
+    expect(topicLabel("вода")).toBe("безударная гласная");
+    expect(topicLabel("учиться")).toBe("-тся/-ться");
+    expect(topicLabel("берёза")).toBe("");
+  });
+  it("«Слова на занятие»: контекст в пропуске, проверочное в ответах", () => {
+    const ws = lessonWords({ stats }, NOW);
+    expect(ws.map((x) => x.word).sort()).toEqual(["вода", "учиться"]);
+    const u = ws.find((x) => x.word === "учиться")!;
+    expect(gapped(u.entry)).toBe("Надо (что делать?) учи_");
+    const text = lessonText("Петя", ws);
+    expect(text).toContain("вода — во́ды");
+    expect(text).toContain("учиться — что делать? → учиться");
+  });
+  it("«Не видел»: набор с темами", () => {
+    const only = wordSet({ topics: ["pair"] });
+    expect(only.name).toBe("парные согласные");
+    expect(only.list.every((e) => e.topic === "pair")).toBe(true);
+    const mix = wordSet({ words: "a", topics: ["dict", "tsya"] });
+    expect(mix.name).toBe("1–2 класс + -тся / -ться");
+    expect(mix.list.length).toBe(wordSet({ words: "a" }).list.length + 78);
+    expect(wordSet({ topics: ["dict"] }).name).toBe("весь словарь");
+  });
+  it("отчёт родителям: слово темы с подписью", () => {
+    const r = parentReport({ name: "Петя", profile: { dlog: {}, hist: [] }, stats }, TODAY, NOW);
+    expect(r).toContain("вода (безударная гласная)");
   });
 });

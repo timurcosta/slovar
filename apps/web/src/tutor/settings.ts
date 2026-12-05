@@ -4,6 +4,7 @@
 import type { AnswerMode, Student, TutorSettings } from "@repetitor/shared";
 import { esc } from "../lib/dom.js";
 import { parseEntry, splitEntries, type WordEntry } from "../topics/words/parse.ts";
+import { DICT_TOPIC, TOPIC, TOPIC_IDS, TOPIC_NAME, checkHTML } from "../topics/index.ts";
 import { api, copyText, msg, plural, q, setLeaveGuard } from "./common.ts";
 import { homeworkStatus, mountHomework } from "./homework.ts";
 
@@ -33,6 +34,32 @@ const LIMS: [string, string, string][] = [
   ["battles", "Боёв", "боёв"],
   ["mistakes", "Ошибок", "ошибок"],
 ];
+/**
+ * Темы боёв: отмеченные id по порядку TOPIC_IDS. Только словарные или ничего — поля нет (как до тем:
+ * старые ученики ничего не замечают).
+ */
+const topicsValue = (ids: string[]) => {
+  const on = TOPIC_IDS.filter((id) => ids.includes(id));
+  return on.length && !(on.length === 1 && on[0] === DICT_TOPIC) ? on : undefined;
+};
+const topicsText = (ids: string[] | undefined) =>
+  (ids?.length ? TOPIC_IDS.filter((id) => ids.includes(id)) : [DICT_TOPIC]).map((id) => TOPIC_NAME[id]).join(", ");
+/** Галочки тем; рядом — пример, как игра спросит. */
+const topicsHTML = (ids: string[] | undefined) => {
+  const on = ids?.length ? ids : [DICT_TOPIC];
+  return (
+    `<p class="note">Слова отмеченных тем идут в бои кампании и башни вперемешку. Тренировка по каждому правилу у ученика открыта всегда.</p>` +
+    TOPIC_IDS.map((id) => {
+      const t = TOPIC[id],
+        d = t
+          ? `${t.list.length} слов · ${checkHTML(t.sample)}`
+          : "Как сейчас: 1–2 и 3–4 класс или мои слова — по разделу «Какие слова»";
+      return `<label class="mode"><input type="checkbox" name="topics" value="${id}"${on.includes(id) ? " checked" : ""} /><span><b>${esc(TOPIC_NAME[id])}</b><small>${d}</small></span></label>`;
+    }).join("") +
+    `<p class="note">Без галочек — только словарные слова.</p>`
+  );
+};
+
 const nameOf = (list: [string, string, ...string[]][], v: string) => list.find(([k]) => k === v)?.[1] ?? list[0][1];
 
 /** Слово так, как его спросит игра: трудная буква подчёркнута, рядом ловушка — «м<u>о</u>локо · не «а»». */
@@ -187,6 +214,7 @@ export function renderSettingsTab(root: HTMLElement, s: Student, section: string
         ).join(""),
         section === "words",
       )}
+      ${sect("topics", "Темы", topicsText(set.topics), topicsHTML(set.topics), section === "topics")}
       ${sect(
         "answer",
         "Как отвечает",
@@ -255,6 +283,8 @@ export function renderSettingsTab(root: HTMLElement, s: Student, section: string
     m = q("#set-msg"),
     custom = q<HTMLTextAreaElement>("#custom");
   const picked = (name: string) => form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value || "";
+  const topicsNow = () =>
+    topicsValue([...form.querySelectorAll<HTMLInputElement>('input[name="topics"]:checked')].map((i) => i.value));
   const limNow = () =>
     Object.fromEntries(
       LIMS.map(([k]) => [k, Number(form.querySelector<HTMLInputElement>(`[name="lim-${k}"]`)!.value) || 0]),
@@ -286,6 +316,7 @@ export function renderSettingsTab(root: HTMLElement, s: Student, section: string
   const titles = () => {
     q("#sv-words").textContent = nameOf(MODES, picked("words"));
     q("#sv-answer").textContent = nameOf(ANSWERS, picked("answer"));
+    q("#sv-topics").textContent = topicsText(topicsNow());
     q("#sv-custom").textContent = customText(custom.value);
     q("#sv-lim").textContent = limText(limNow());
   };
@@ -299,6 +330,7 @@ export function renderSettingsTab(root: HTMLElement, s: Student, section: string
     ev.preventDefault();
     const words = picked("words"),
       answer = picked("answer") as AnswerMode,
+      topics = topicsNow(),
       customWords = custom.value,
       { bad } = recheck();
     const settings: TutorSettings = {
@@ -306,6 +338,7 @@ export function renderSettingsTab(root: HTMLElement, s: Student, section: string
       customWords,
       lim: limNow(),
       ...(answer ? { answer } : {}),
+      ...(topics ? { topics } : {}),
     };
     try {
       await api("PATCH", `/tutor/students/${s.id}`, { settings });

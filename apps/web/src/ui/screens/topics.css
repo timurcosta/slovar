@@ -1,0 +1,83 @@
+/* Темы: окно «Тренировка по правилам» (ui/screens/topics.js) и строка над словом в бою (#qask, battle/ask.js). */
+
+.topic-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.modal-card .topic-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+}
+.topic-pick canvas {
+  flex: none;
+  width: 48px;
+  height: auto;
+  max-height: 52px;
+  image-rendering: pixelated;
+}
+.topic-pick span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.topic-pick i {
+  font-style: normal;
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+/* проверочное слово: на что смотреть — цветом (ударная гласная со знаком ударения, согласная перед гласной) */
+b.chk {
+  color: var(--pen);
+  font-weight: 900;
+}
+.feedback.good b.chk {
+  color: var(--ok);
+}
+
+/* строка над словом: контекст-вопрос и «Проверь: во́ды» */
+.qask {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 14px;
+  margin-bottom: -6px;
+  font-weight: 800;
+  font-size: 18px;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--ink);
+}
+.qask .qa-ctx {
+  font-size: 22px;
+  font-weight: 900;
+}
+.qask .qa-ctx i {
+  font-style: normal;
+  color: var(--ink-soft);
+  font-weight: 800;
+}
+.qask .qa-chk {
+  color: var(--ink-soft);
+}
+body.kb .qask {
+  font-size: 15px;
+  margin-bottom: -10px;
+}
+body.kb .qask .qa-ctx {
+  font-size: 17px;
+}
+@media (min-width: 1000px) and (min-aspect-ratio: 5/4) {
+  #s-game > .qask {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: end;
+    margin-bottom: 0;
+  }
+}
