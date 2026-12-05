@@ -1786,8 +1786,22 @@ const topicsAnswered = new Set();
 async function topicsBattle(p, shot, expect, mode, wrongOn) {
   const seen = new Set();
   let wrongDone = false;
-  for (let n = 0; n < 60 && seen.size < 3; n++) {
-    if (!(await topicWait(p))) break;
+  // слова идут в случайном порядке (порядок вызовов Math.random зависит от того, когда пришла сеть), поэтому бой мог
+  // кончиться раньше, чем встретились все три темы: тогда следующий бой, не больше трёх
+  for (let n = 0, battles = 1; n < 120 && (seen.size < 3 || !wrongDone); n++) {
+    if (!(await topicWait(p))) {
+      if (++battles > 3) break;
+      if (await has(p, "#btn-next:visible")) await p.click("#btn-next");
+      else if (await has(p, "#btn-again:visible")) await p.click("#btn-again");
+      await tick(p, 800);
+      if (await has(p, "#btn-campaign:visible")) {
+        await p.click("#btn-campaign");
+        await tick(p, 600);
+        await p.click("#btn-fight");
+        await tick(p, 800);
+      }
+      continue;
+    }
     await tick(p, 300);
     const q = await readQ(p);
     expect(q.letter, `${mode}: не понял вопрос «${q.pre}?${q.post}»`);
