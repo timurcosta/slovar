@@ -195,7 +195,7 @@ export function renderSettingsTab(root: HTMLElement, s: Student, section: string
       </div>
     </form>
     <details class="panel sect" data-sect="homework"${section === "homework" ? " open" : ""}>
-      <summary><b>Код домашки</b><span class="sv" id="sv-homework">${esc(homeworkStatus(s.homework))}</span></summary>
+      <summary><b>Код домашки</b><span class="sv" id="sv-homework">${esc(homeworkStatus(s.homework, s))}</span></summary>
       <div class="sect-in" id="hw"></div>
     </details>
     <details class="panel sect" data-sect="access"${section === "access" ? " open" : ""}>
@@ -294,7 +294,7 @@ export function renderSettingsTab(root: HTMLElement, s: Student, section: string
     }
   };
 
-  mountHomework(q("#hw"), s, () => (q("#sv-homework").textContent = homeworkStatus(s.homework)));
+  mountHomework(q("#hw"), s, () => (q("#sv-homework").textContent = homeworkStatus(s.homework, s)));
   bindAccess(s);
   q<HTMLFormElement>("#rename").onsubmit = async (ev) => {
     ev.preventDefault();

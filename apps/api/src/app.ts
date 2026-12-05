@@ -9,10 +9,12 @@ import type {
   HomeworkModeRequest,
   HomeworkRequest,
   HomeworkResponse,
+  HomeworkSpan,
   JoinRequest,
   JoinResponse,
   LoginRequest,
   MeResponse,
+  Profile,
   ProgressRequest,
   Student,
   Task,
@@ -58,15 +60,46 @@ const toStudent = ({ codeVersion: _cv, homework, ...s }: StudentRecord): Student
   ...s,
   tasks: s.tasks ?? [],
   homework: homework
-    ? { on: homework.on, code: homework.code, createdAt: homework.createdAt, enteredAt: homework.enteredAt }
+    ? {
+        on: homework.on,
+        ...(homework.span ? { span: homework.span } : {}),
+        code: homework.code,
+        createdAt: homework.createdAt,
+        enteredAt: homework.enteredAt,
+      }
     : null,
 });
 
 // «Код домашки»: 4 цифры (ребёнку легко переписать из тетради), перебор — не больше 10 неверных в час
 const HW_FAILS = 10;
 const HW_WINDOW = 3600_000;
-/** Бои закрыты: режим включён, код есть, а ученик его ещё не ввёл. */
-const hwLocked = (h: HomeworkRecord | undefined) => !!h?.on && !!h.code && !h.enteredAt;
+const HW_SPAN_MAX = { days: 30, battles: 100, minutes: 600 } as const;
+/** Срок кода из запроса кабинета: null — до нового кода, undefined — ошибка. */
+function readSpan(v: unknown): HomeworkSpan | null | undefined {
+  if (v === null) return null;
+  const o = v as HomeworkSpan;
+  if (!o || typeof o !== "object" || !(o.by in HW_SPAN_MAX)) return undefined;
+  if (!Number.isInteger(o.n) || o.n < 1 || o.n > HW_SPAN_MAX[o.by]) return undefined;
+  return { by: o.by, n: o.n };
+}
+/**
+ * Код потрачен: прошло span.n суток с ввода или игра насчитала столько боёв или минут боя (Profile.hwUse —
+ * та же проверка в игре, apps/web/src/progress/homework.ts hwSpent). Счётчик от другого ввода не считается.
+ */
+export function hwSpent(
+  span: HomeworkSpan | null | undefined,
+  enteredAt: string | null,
+  use: Profile["hwUse"],
+  nowMs: number,
+): boolean {
+  if (!span || !enteredAt) return false;
+  if (span.by === "days") return nowMs >= Date.parse(enteredAt) + span.n * 86_400_000;
+  if (!use || use.at !== enteredAt) return false;
+  return span.by === "battles" ? use.battles >= span.n : use.sec >= span.n * 60;
+}
+/** Бои закрыты: режим включён, код есть, а ученик его ещё не ввёл или уже потратил. */
+const hwLocked = (h: HomeworkRecord | undefined, p: Profile | null, nowMs: number) =>
+  !!h?.on && !!h.code && (!h.enteredAt || hwSpent(h.span, h.enteredAt, p?.hwUse, nowMs));
 /** Новый код, не совпадающий с прежним: иначе ребёнок «угадает» его по старой домашке. */
 function newHomeworkCode(prev: string | null): string {
   for (;;) {
@@ -368,9 +401,12 @@ export function createApp(cfg: AppConfig) {
     if (!rec) return bad(c, "not found", 404);
     const b = await readJson<HomeworkModeRequest>(c);
     if (!b || typeof b.on !== "boolean") return bad(c, "bad request");
+    const span = b.span === undefined ? undefined : readSpan(b.span);
+    if (b.span !== undefined && span === undefined) return bad(c, "bad span");
     const t = now().toISOString();
     const h: HomeworkRecord = rec.homework ?? { on: false, code: null, createdAt: null, enteredAt: null };
     h.on = b.on;
+    if (span !== undefined) h.span = span;
     if (h.on && !h.code) {
       h.code = newHomeworkCode(null);
       h.createdAt = t;
@@ -390,6 +426,8 @@ export function createApp(cfg: AppConfig) {
     const t = now().toISOString();
     rec.homework = {
       on: rec.homework?.on ?? true,
+      span: rec.homework?.span ?? null,
+      lastEnteredAt: rec.homework?.enteredAt ?? rec.homework?.lastEnteredAt ?? null,
       code: newHomeworkCode(rec.homework?.code ?? null),
       createdAt: t,
       enteredAt: null,
@@ -438,8 +476,15 @@ export function createApp(cfg: AppConfig) {
     rev: r.rev,
   });
   const meHomework = (r: StudentRecord): HomeworkResponse => {
-    const locked = hwLocked(r.homework);
-    return { locked, since: locked ? r.homework!.createdAt : null };
+    const h = r.homework,
+      locked = hwLocked(h, r.profile, now().getTime());
+    // срок и время ввода — только когда есть: ответ без срока такой же, как до этой настройки
+    return {
+      locked,
+      since: locked ? h!.createdAt : null,
+      ...(h?.on && h.span ? { span: h.span } : {}),
+      ...(h?.on && h.enteredAt ? { enteredAt: h.enteredAt } : {}),
+    };
   };
 
   app.get("/me", async (c) => {
@@ -458,8 +503,9 @@ export function createApp(cfg: AppConfig) {
       if (!rec) return bad(c, "unauthorized", 401);
       if (!code) return bad(c, "code required");
       const h = rec.homework;
-      // вводить нечего (режим выключен или код уже введён): бои и так открыты
-      if (!h || !hwLocked(h)) return c.json(meHomework(rec));
+      // вводить нечего (режим выключен или код уже введён): бои и так открыты; код потрачен — тот же код
+      // снова не откроет (ответ locked: true, игра скажет «нужен новый код»), попытки не считаем
+      if (!h || !hwLocked(h, rec.profile, now().getTime()) || h.enteredAt) return c.json(meHomework(rec));
       const t = now().getTime();
       const fails = (h.fails ?? []).filter((x) => x > t - HW_WINDOW);
       if (fails.length >= HW_FAILS) {
@@ -471,7 +517,9 @@ export function createApp(cfg: AppConfig) {
       }
       const right = code === h.code;
       if (right) {
-        h.enteredAt = new Date(t).toISOString();
+        // строго позже прежнего ввода: счётчик игры по прежнему коду не засчитается новому
+        const prev = h.lastEnteredAt ? Date.parse(h.lastEnteredAt) : 0;
+        h.enteredAt = new Date(Math.max(t, prev + 1)).toISOString();
         h.fails = [];
       } else h.fails = [...fails, t];
       if (!(await store.putStudent(rec, rec.rev))) continue;

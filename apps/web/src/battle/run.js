@@ -29,7 +29,7 @@ import { gear } from "../progress/gear.js";
 import { quest, touchDay } from "../progress/daily.js";
 import { blockedToday, ensureDay, limitReason } from "../progress/limits.js";
 import { addCoins, addXP, grantChest } from "../progress/rewards.js";
-import { hwLocked } from "../progress/homework.ts";
+import { hwBattle, hwLocked, hwUsedUp } from "../progress/homework.ts";
 import { checkAch } from "../progress/achievements.js";
 import { sfx, tone } from "../audio/sfx.js";
 import { duckMusic, nextBattleTrack, stopMusic } from "../audio/music.js";
@@ -101,7 +101,12 @@ export function newRun(kind) {
 export function homeworkStop() {
   if (!hwLocked()) return false;
   home();
-  toast(`${P.name ? P.name + ", с" : "С"}начала домашка! В конце неё есть код: введи его, и бои откроются.`, "quest");
+  toast(
+    hwUsedUp()
+      ? `${P.name ? P.name + ", к" : "К"}од из домашки закончился! Новый будет в конце следующей домашки.`
+      : `${P.name ? P.name + ", с" : "С"}начала домашка! В конце неё есть код: введи его, и бои откроются.`,
+    "quest",
+  );
   $("home-hw")?.scrollIntoView({ block: "center" });
   pokeGate();
   return true;
@@ -371,7 +376,10 @@ export function startBoss(b) {
       limitStop(lr);
       return;
     }
+    // код домашки потрачен, пока висело окно знакомства с боссом: ворота закрываются (homeworkStop)
+    if (homeworkStop()) return;
     ensureDay().battles++;
+    hwBattle();
     save();
     ov.hidden = true;
     $("opts").hidden = G.type;

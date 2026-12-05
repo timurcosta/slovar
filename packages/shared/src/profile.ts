@@ -159,6 +159,8 @@ export interface Profile {
   daily: Daily | null;
   days: { last: string; streak: number; best?: number };
   day?: DayCounters | null;
+  /** Потрачено по текущему коду домашки (HomeworkSpan): at — когда код введён, бои и секунды боя с тех пор. */
+  hwUse?: { at: string; battles: number; sec: number } | null;
   /** Лепёшка Ралины: +1 сердце навсегда. */
   lep?: number;
   /** Показать при запуске сообщение о подарках Ралины. */

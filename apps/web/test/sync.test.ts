@@ -1,6 +1,7 @@
 // Синхронизация: настройки репетитора накладываются на настройки игры и стираются при выходе.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeResponse, TutorSettings } from "../src/state/types.ts";
+import type { MeHomework } from "@repetitor/shared";
 
 const me = (settings: TutorSettings): MeResponse => ({
   name: "Маша",
@@ -79,7 +80,7 @@ describe("код домашки", () => {
     localStorage.clear();
     localStorage.setItem("sb_token", JSON.stringify("k"));
     localStorage.setItem("sb_tutor_name", JSON.stringify("Маша"));
-    const state = { locked, since: locked ? "2026-12-04T10:00:00.000Z" : null };
+    const state: MeHomework = { locked, since: locked ? "2026-12-04T10:00:00.000Z" : null };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: URL, init: RequestInit) => {
@@ -90,6 +91,7 @@ describe("код домашки", () => {
             return new Response(JSON.stringify({ error: "wrong code", left: 3 }), { status: 403 });
           state.locked = false;
           state.since = null;
+          if (state.span) state.enteredAt ??= "2026-12-05T09:00:00.000Z"; // повторный ввод — время то же
           return new Response(JSON.stringify(state));
         }
         return new Response("{}", { status: 404 });
@@ -123,6 +125,39 @@ describe("код домашки", () => {
     await back();
     expect(hw.hwLocked()).toBe(true);
     vi.restoreAllMocks();
+  });
+
+  it("код на 2 боя: игра считает бои сама (и без сети), потраченный код снова не открывает", async () => {
+    const { sync, hw, state } = await loadHw(true);
+    state.span = { by: "battles", n: 2 };
+    await sync.pull();
+    expect(await sync.enterHomework("4821")).toEqual({ ok: true });
+    const { P } = await import("../src/state/profile.ts");
+    expect(P.hwUse).toEqual({ at: "2026-12-05T09:00:00.000Z", battles: 0, sec: 0 });
+    hw.hwBattle();
+    expect(hw.hwLeft()).toEqual({ by: "battles", left: 1 });
+    expect(hw.hwLocked()).toBe(false);
+    hw.hwBattle();
+    expect(hw.hwLocked()).toBe(true);
+    expect(hw.hwUsedUp()).toBe(true);
+    // сервер про бои ещё не знает и принимает тот же код — счётчик не сбрасывается
+    expect(await sync.enterHomework("4821")).toEqual({ ok: false, why: "spent" });
+    expect(P.hwUse?.battles).toBe(2);
+  });
+
+  it("срок кода: сутки с ввода, бои и минуты — только по счётчику этого ввода", async () => {
+    const { hwSpent } = await import("../src/progress/homeworkrules.ts");
+    const at = "2026-12-05T09:00:00.000Z",
+      t0 = Date.parse(at);
+    expect(hwSpent(null, at, null, t0 + 1e12)).toBe(false);
+    expect(hwSpent({ by: "days", n: 1 }, at, null, t0 + 86_400_000 - 1)).toBe(false);
+    expect(hwSpent({ by: "days", n: 1 }, at, null, t0 + 86_400_000)).toBe(true);
+    expect(hwSpent({ by: "battles", n: 3 }, at, { at, battles: 3, sec: 0 }, t0)).toBe(true);
+    expect(hwSpent({ by: "battles", n: 3 }, at, { at: "2026-12-01T09:00:00.000Z", battles: 9, sec: 0 }, t0)).toBe(
+      false,
+    );
+    expect(hwSpent({ by: "minutes", n: 10 }, at, { at, battles: 0, sec: 599 }, t0)).toBe(false);
+    expect(hwSpent({ by: "minutes", n: 10 }, at, { at, battles: 0, sec: 600 }, t0)).toBe(true);
   });
 
   it("закрыто с сервера: неверный код — «не тот», верный — бои открыты", async () => {

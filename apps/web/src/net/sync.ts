@@ -16,7 +16,7 @@ import { setStats, stats } from "../state/stats.ts";
 import { saveSettings, settings } from "../state/settings.ts";
 import { setCustomRaw } from "../topics/words/pools.js";
 import { TASKS_KEY } from "../progress/tasks.ts";
-import { HOMEWORK_KEY } from "../progress/homework.ts";
+import { HOMEWORK_KEY, hwEntered, hwLocked } from "../progress/homework.ts";
 
 const K = { token: "sb_token", rev: "sb_rev", dirty: "sb_dirty", name: "sb_tutor_name", guest: "sb_guest" };
 // не чаще раза в 30 с: бесплатный уровень Yandex Cloud — 100 тыс. запросов к API Gateway в месяц
@@ -171,7 +171,7 @@ export type HomeworkResult =
   | { ok: true }
   | { ok: false; why: "wrong"; left: number }
   | { ok: false; why: "many"; retryAt: string | null }
-  | { ok: false; why: "offline" | "error" };
+  | { ok: false; why: "offline" | "error" | "spent" };
 
 /** Ученик вводит код из домашки. Проверяет только сервер: без сети проверить нельзя. */
 export async function enterHomework(code: string): Promise<HomeworkResult> {
@@ -179,7 +179,9 @@ export async function enterHomework(code: string): Promise<HomeworkResult> {
   if (navigator.onLine === false) return { ok: false, why: "offline" };
   try {
     const r = await api<HomeworkResponse>("POST", "/me/homework", { code });
-    LS.set(HOMEWORK_KEY, r);
+    hwEntered(r);
+    // тот же код, а он уже потрачен (сервер или игра так считает): нужен код из новой домашки
+    if (hwLocked()) return { ok: false, why: "spent" };
     return { ok: true };
   } catch (e) {
     if (!(e instanceof HttpError)) return { ok: false, why: "offline" };

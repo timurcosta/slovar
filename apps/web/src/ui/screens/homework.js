@@ -8,7 +8,8 @@ import { gatekeeperFor, hwLine } from "../../content/homework.js";
 import { PALS, SPR } from "../../content/sprites.js";
 import { drawBoss, drawSprite } from "../../render/sprite.js";
 import { P } from "../../state/profile.ts";
-import { hwLocked, hwSince } from "../../progress/homework.ts";
+import { hwLeft, hwLocked, hwSince, hwSpan, hwUsedUp } from "../../progress/homework.ts";
+import { plural } from "../../lib/text.js";
 import { enterHomework } from "../../net/sync.ts";
 import { sfx, tone } from "../../audio/sfx.js";
 import { confetti } from "../confetti.js";
@@ -72,16 +73,48 @@ export function renderHomework() {
     $("hw-boss").classList.remove("flee", "laugh");
     $("hw-lock").classList.remove("drop");
   }
-  if (!opening) $("hw-h").textContent = `${name() ? name() + ", в" : "В"}орота к боям заперты!`;
-  $("hw-text").innerHTML =
-    `Король Ошибок повесил на них замок, а код от замка Ралина спрятала в конце домашки` +
-    `${since ? ` от <b>${esc(day(since))}</b>` : ""}. Сделай домашку и введи <b>${LEN} цифры</b>!`;
+  const spent = hwUsedUp();
+  if (!opening)
+    $("hw-h").textContent = spent
+      ? `${name() ? name() + ", к" : "К"}од закончился!`
+      : `${name() ? name() + ", в" : "В"}орота к боям заперты!`;
+  $("hw-text").innerHTML = spent
+    ? `Код из домашки открывал ворота <b>${esc(spanText(hwSpan()))}</b>, и Король Ошибок снова повесил замок. ` +
+      `Новый код Ралина напишет в конце следующей домашки: сделай её и введи <b>${LEN} цифры</b>!`
+    : `Король Ошибок повесил на них замок, а код от замка Ралина спрятала в конце домашки` +
+      `${since ? ` от <b>${esc(day(since))}</b>` : ""}. Сделай домашку и введи <b>${LEN} цифры</b>!`;
   if (!opening) {
     drawSprite($("hw-gate"), SPR.gate, PALS.gate);
     drawSprite($("hw-lock"), SPR.padlock, PALS.padlock);
   }
   drawGatekeeper();
   paintDigits();
+}
+
+/** «на 3 боя», «на 2 дня», «на 30 минут боя» — на сколько открывает бои код. */
+export function spanText(sp) {
+  if (!sp) return "до новой домашки";
+  if (sp.by === "battles") return `на ${sp.n} ${plural(sp.n, ["бой", "боя", "боёв"])}`;
+  if (sp.by === "days") return sp.n === 1 ? "на сутки" : `на ${sp.n} ${plural(sp.n, ["день", "дня", "дней"])}`;
+  return `на ${sp.n} ${plural(sp.n, ["минуту", "минуты", "минут"])} боя`;
+}
+
+/** Полоска на главной под «Сегодня»: на сколько ещё открыт код домашки (код со сроком). */
+export function hwLeftHTML(nowMs = Date.now()) {
+  const l = hwLeft(nowMs);
+  if (!l) return "";
+  let t;
+  if (l.by === "battles") t = `ещё ${l.left} ${plural(l.left, ["бой", "боя", "боёв"])}`;
+  else if (l.by === "minutes") t = `ещё ${l.left} ${plural(l.left, ["минута", "минуты", "минут"])} боя`;
+  else {
+    const end = new Date(nowMs + l.left),
+      time = end.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    t =
+      l.left < 86_400_000 && end.getDate() === new Date(nowMs).getDate()
+        ? `до ${time}`
+        : `до ${day(end.toISOString())}, ${time}`;
+  }
+  return `<div class="todaybar"><b>Код домашки</b><span>бои открыты ${esc(t)}</span></div>`;
 }
 
 /** Ученик пробовал начать бой: сторож на воротах его останавливает (battle/run.js, homeworkStop). */
@@ -133,6 +166,15 @@ async function submit() {
       ? ` Снова можно в ${new Date(r.retryAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}.`
       : "";
     return note(`Много попыток подряд. Отдохни и найди код в тетради.${at}`, "err");
+  }
+  if (r.why === "spent") {
+    digits = "";
+    paintDigits();
+    replay($("hw-boss"), "laugh");
+    say(pick(keeper.wrong));
+    sfx.boing();
+    renderHomework();
+    return note("Этот код уже потрачен. Нужен код из новой домашки!", "err");
   }
   if (r.why === "offline") return note("Нужен интернет, чтобы проверить код. Подключись и попробуй ещё раз!", "err");
   note("Не получилось проверить код. Попробуй ещё раз!", "err");

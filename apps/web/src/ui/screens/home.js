@@ -26,7 +26,7 @@ import { badgesHTML } from "./awards.js";
 import { paintTrophies } from "./trophies.js";
 import { paintIcons } from "../icons.js";
 import { maybeNote, renderTaskCards } from "./task.js";
-import { renderHomework } from "./homework.js";
+import { hwLeftHTML, renderHomework } from "./homework.js";
 import { growHTML, maybeHatch, paintEggs } from "./eggs.js";
 import { setsWorn } from "../../content/sets.js";
 import { hwLocked } from "../../progress/homework.ts";
@@ -181,7 +181,7 @@ export function renderHome() {
   $("home-badges").innerHTML = badgesHTML();
   paintTrophies($("home-badges"));
   $("trophy-sub").textContent = `${TROPHIES.filter((t) => (P.troph || {})[t.id]).length} из ${TROPHIES.length}`;
-  $("today-home").innerHTML = todayHTML();
+  $("today-home").innerHTML = todayHTML() + hwLeftHTML();
   // лимит дня или код домашки: бои закрыты, кнопки боёв бледнее
   const lim = !!limitReason() || hwLocked();
   ["btn-campaign", "btn-tower", "btn-train-err", "btn-train-new"].forEach((id) => $(id).classList.toggle("dim", lim));

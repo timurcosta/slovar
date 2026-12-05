@@ -3124,6 +3124,63 @@ if (wanted("homework")) {
     await small.shot("01-locked");
     await small.shot("01b-locked-full", [], { fullPage: true });
 
+    // код на срок: «на 1 бой» — ребёнок вводит код, видит «ещё 1 бой», после боя ворота снова заперты,
+    // тот же код второй раз не открывает
+    await t.goto(hw.base + "tutor.html#/s/kid-HWK234/homework");
+    await t.waitForSelector("#hw-by");
+    const put = () => t.waitForResponse((r) => r.url().endsWith("/homework") && r.request().method() === "PUT");
+    let saved = put();
+    await t.selectOption("#hw-by", "battles");
+    await saved;
+    await t.waitForSelector("#hw-n:not([hidden])");
+    saved = put();
+    await t.fill("#hw-n", "1");
+    await t.press("#hw-n", "Tab");
+    await saved;
+    await t.waitForSelector("#hw-by");
+    expect((await t.inputValue("#hw-n")) === "1", "срок кода не сохранился");
+    expect((await t.textContent("#sv-homework")).includes("на 1 бой"), "в заголовке раздела нет срока кода");
+    await fixHw(t);
+    await tutor.shot("05-span");
+    const code2 = (await store.getStudent("kid-HWK234")).homework.code;
+    await pull(k);
+    answer = hwAnswer(k);
+    await k.keyboard.type(code2);
+    expect((await answer).status() === 200, "новый код не принят");
+    await tick(k, 2200);
+    expect(await k.locator("#btn-campaign").isVisible(), "после кода на 1 бой нет «В бой!»");
+    expect((await k.textContent("#today-home")).includes("ещё 1 бой"), "на главной не видно, на сколько открыт код");
+    await kid.shot("07-span-left");
+    await k.click("#btn-campaign");
+    await tick(k);
+    await k.click("#btn-fight");
+    await tick(k, 800);
+    expect(await inGame(k), "по коду на 1 бой бой не начался");
+    await k.click("#btn-quit");
+    await tick(k, 600);
+    expect(await k.locator("#home-hw").isVisible(), "код на 1 бой потрачен, а ворота не закрылись");
+    expect((await k.textContent("#hw-h")).toLowerCase().includes("код закончился"), "нет «Код закончился!»");
+    await kid.shot("08-spent");
+    answer = hwAnswer(k);
+    await k.keyboard.type(code2);
+    await answer;
+    await tick(k, 300);
+    expect((await k.textContent("#hw-msg")).includes("уже потрачен"), "потраченный код снова принят");
+    await kid.shot("09-spent-again", ["#hw-digits"]);
+    // игра отправила прогресс (свернули) — в кабинете «потрачен»
+    const sent = k.waitForResponse((r) => r.url().endsWith("/api/me/progress"));
+    await k.evaluate(() => {
+      Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Object.defineProperty(document, "hidden", { value: false, configurable: true });
+    });
+    await sent;
+    await t.reload();
+    await t.waitForSelector("#hw-code");
+    expect((await t.textContent(".hw-state")).includes("потрачен"), "в кабинете не видно, что код потрачен");
+    await fixHw(t);
+    await tutor.shot("06-spent");
+
     // репетитор выключил режим — бои открыты, когда игра узнает об этом
     await t.goto(hw.base + "tutor.html#/s/kid-HWK234/homework");
     await t.waitForSelector("#hw-on");

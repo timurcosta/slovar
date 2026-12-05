@@ -346,7 +346,10 @@ for (const [kind, makeStore] of factories) {
       clock += 60_000;
       // пробелы и прочее между цифрами не мешают
       const ok = await call("POST", "/me/homework", { code: first.split("").join(" ") }, k);
-      expect(ok).toEqual({ status: 200, body: { locked: false, since: null } });
+      expect(ok).toEqual({
+        status: 200,
+        body: { locked: false, since: null, enteredAt: new Date(clock).toISOString() },
+      });
       me = (await call("GET", "/me", undefined, k)).body as MeResponse;
       expect(me.homework?.locked).toBe(false);
       const seen = (await call("GET", `/tutor/students/${st.id}`, undefined, t)).body as Student;
@@ -376,6 +379,73 @@ for (const [kind, makeStore] of factories) {
       expect(after.profile?.xp).toBe(10);
     });
 
+    it("код домашки на срок: сутки с ввода, бои и минуты по счётчику игры; потраченный код снова не открывает", async () => {
+      const { call, tutor } = await setup();
+      const t = await tutor();
+      const st = (await call("POST", "/tutor/students", { name: "Петя" }, t)).body as Student;
+      const k = (await call("POST", "/join", { code: st.code })).body.token;
+      const url = `/tutor/students/${st.id}/homework`;
+      expect((await call("PUT", url, { on: true, span: { by: "weeks", n: 1 } }, t)).status).toBe(400);
+      expect((await call("PUT", url, { on: true, span: { by: "battles", n: 0 } }, t)).status).toBe(400);
+      expect((await call("PUT", url, { on: true, span: { by: "battles", n: 101 } }, t)).status).toBe(400);
+      let s = (await call("PUT", url, { on: true, span: { by: "battles", n: 3 } }, t)).body as Student;
+      expect(s.homework?.span).toEqual({ by: "battles", n: 3 });
+      const code = s.homework!.code!;
+      const meHw = async () => ((await call("GET", "/me", undefined, k)).body as MeResponse).homework!;
+      expect(await meHw()).toMatchObject({ locked: true, span: { by: "battles", n: 3 } });
+      const ok = await call("POST", "/me/homework", { code }, k);
+      const at = new Date(clock).toISOString();
+      expect(ok.body).toEqual({ locked: false, since: null, span: { by: "battles", n: 3 }, enteredAt: at });
+      // игра насчитала 2 боя — открыто; 3 — потрачен
+      const send = async (battles: number, sec = 0, rev = 0) =>
+        call(
+          "PUT",
+          "/me/progress",
+          { profile: { ...profile(10), hwUse: { at, battles, sec } }, stats: {}, baseRev: rev },
+          k,
+        );
+      await send(2);
+      expect((await meHw()).locked).toBe(false);
+      await send(3, 0, 1);
+      expect(await meHw()).toMatchObject({ locked: true, enteredAt: at });
+      // тот же код снова не открывает и попыткой не считается
+      const again = await call("POST", "/me/homework", { code }, k);
+      expect(again).toMatchObject({ status: 200, body: { locked: true, enteredAt: at } });
+      // счётчик от прежнего ввода не считается: новый код — снова закрыто до ввода, потом открыто
+      clock += 60_000;
+      const next = ((await call("POST", `${url}/code`, undefined, t)).body as Student).homework!;
+      expect(next.span).toEqual({ by: "battles", n: 3 });
+      expect((await call("POST", "/me/homework", { code: next.code }, k)).body).toMatchObject({ locked: false });
+      // минуты: 30 минут боя = 1800 секунд
+      s = (await call("PUT", url, { on: true, span: { by: "minutes", n: 30 } }, t)).body as Student;
+      const at2 = s.homework!.enteredAt!;
+      await call(
+        "PUT",
+        "/me/progress",
+        { profile: { ...profile(10), hwUse: { at: at2, battles: 0, sec: 1799 } }, stats: {}, baseRev: 2 },
+        k,
+      );
+      expect((await meHw()).locked).toBe(false);
+      await call(
+        "PUT",
+        "/me/progress",
+        { profile: { ...profile(10), hwUse: { at: at2, battles: 0, sec: 1800 } }, stats: {}, baseRev: 3 },
+        k,
+      );
+      expect((await meHw()).locked).toBe(true);
+      // сутки: считаются с ввода кода, счётчик игры не нужен
+      expect((await call("PUT", url, { on: true, span: { by: "days", n: 2 } }, t)).status).toBe(200);
+      expect((await meHw()).locked).toBe(false);
+      clock = Date.parse(at2) + 2 * 86_400_000 - 1;
+      expect((await meHw()).locked).toBe(false);
+      clock += 1;
+      expect((await meHw()).locked).toBe(true);
+      // снова до нового кода: открыто
+      s = (await call("PUT", url, { on: true, span: null }, t)).body as Student;
+      expect(s.homework?.span).toBeUndefined();
+      expect(await meHw()).toEqual({ locked: false, since: null, enteredAt: at2 });
+    });
+
     it("код домашки: не больше 10 неверных попыток в час", async () => {
       const { call, tutor } = await setup();
       const t = await tutor();
@@ -396,7 +466,7 @@ for (const [kind, makeStore] of factories) {
       expect(stop.body.retryAt).toBe(new Date(start + 3600_000).toISOString());
       clock = start + 3600_000 + 1;
       // самая старая попытка ушла из окна — одна попытка снова есть
-      expect((await call("POST", "/me/homework", { code }, k)).body).toEqual({ locked: false, since: null });
+      expect((await call("POST", "/me/homework", { code }, k)).body).toMatchObject({ locked: false, since: null });
       // новый код — счётчик с нуля
       await call("POST", `/tutor/students/${st.id}/homework/code`, undefined, t);
       expect((await call("POST", "/me/homework", { code: "abc" }, k)).status).toBe(400);

@@ -4,6 +4,7 @@ import { today } from "../lib/date.js";
 import { plural } from "../lib/text.js";
 import { P, save } from "../state/profile.ts";
 import { settings } from "../state/settings.ts";
+import { hwSecond } from "./homework.ts";
 import { G } from "../battle/run.js";
 import { toast } from "../ui/toast.js";
 import { renderHome } from "../ui/screens/home.js";
@@ -60,6 +61,7 @@ setInterval(() => {
   if (!G || $("s-game").hidden || document.hidden || !$("boss-over").hidden) return;
   const d = ensureDay();
   d.sec++;
+  hwSecond(); // минуты боя по коду домашки (progress/homework.ts)
   if (G.log) G.log.s++; // секунды боя для журнала (battle/run.js)
   if (d.sec % 10 === 0) save();
 }, 1000);
