@@ -45,6 +45,54 @@
     background: #fff3a0;
   }
 }
+/* ошибка: шкала трескается и гаснет (gearOnMiss) — трясётся, мигает красным, по ней бежит трещина */
+.supbar.crack {
+  animation: supshake 0.5s steps(5);
+}
+.supbar.cracked::after {
+  content: "";
+  position: absolute;
+  inset: -2px 0;
+  background: #fff3a0;
+  clip-path: polygon(
+    0 45%,
+    14% 20%,
+    26% 70%,
+    40% 10%,
+    52% 80%,
+    66% 25%,
+    78% 75%,
+    90% 30%,
+    100% 55%,
+    100% 75%,
+    90% 50%,
+    78% 95%,
+    66% 45%,
+    52% 100%,
+    40% 30%,
+    26% 90%,
+    14% 40%,
+    0 65%
+  );
+  animation: supcrack 0.9s steps(3) infinite;
+}
+@keyframes supshake {
+  0%,
+  40%,
+  80% {
+    transform: translateX(-2px);
+    background: #d62839;
+  }
+  20%,
+  60% {
+    transform: translateX(2px);
+  }
+}
+@keyframes supcrack {
+  50% {
+    background: #ff3b3b;
+  }
+}
 .pop.super {
   top: 30%;
   z-index: 8; /* поверх эффектов pixelfx */
@@ -110,6 +158,8 @@ body.lamp .torchcover {
 }
 @media (prefers-reduced-motion: reduce) {
   .spun,
+  .supbar.crack,
+  .supbar.cracked::after,
   .supbar.full i {
     animation: none;
   }

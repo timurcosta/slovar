@@ -2,15 +2,24 @@
 // нано-брони, ярость, Мудрость Сфинкса, контрудар крыльев, наборы миров (Мираж, Лиана). Правила без DOM —
 // progress/superrules.js, данные вещей — content/worlditems.js, эффекты — battle/superfx.js. round.js зовёт хуки
 // отсюда одной строкой в нужных местах.
-import { replay } from "../lib/dom.js";
+import { $, replay } from "../lib/dom.js";
 import "./gearfx.css";
 import { ITEM } from "../content/items.js";
 import { WORDBLADE, wordbladeStage } from "../content/worlditems.js";
 import { shownDmg } from "../content/rules.ts";
 import { P } from "../state/profile.ts";
-import { sfx } from "../audio/sfx.js";
+import { noiseSweep, sfx } from "../audio/sfx.js";
 import { gear } from "../progress/gear.js";
-import { RAGE_MUL, every, raging, superExtra, superStep, volleyDmg } from "../progress/superrules.js";
+import {
+  RAGE_MUL,
+  SUPER_NAME,
+  every,
+  raging,
+  superExtra,
+  superKeeps,
+  superStep,
+  volleyDmg,
+} from "../progress/superrules.js";
 import { bossCv, drawFighters, renderHUD } from "./hud.js";
 import { healFx, pop } from "./effects.js";
 import { ballFx, counterFx, droneBlast, superFx, volleyFx } from "./superfx.js";
@@ -124,15 +133,6 @@ export function gearOnCorrect({ g, e, heroPart, heroBase, blocked, delay, petHit
   }
   return end;
 }
-const SUPER_NAME = {
-  samum: "Самум",
-  thorns: "Шипы джунглей",
-  crystal: "Кристальный обвал",
-  chain: "Цепная молния",
-  smite: "Столп света",
-  starfall: "Звездопад",
-  word: "Слово Силы",
-};
 /** Когда супер-удар долетает до босса (мс от старта эффекта, как вернёт superFx). */
 const SUPER_HIT = { samum: 520, thorns: 700, crystal: 650, chain: 420, smite: 650, starfall: 800, word: 800 };
 
@@ -146,6 +146,7 @@ export function mirageSaves(g) {
 export function lianaSaves(g) {
   if (!g.liana || G.lianaUsed || !G.streak) return false;
   G.lianaUsed = true;
+  G.lianaQ = G.q; // эта ошибка спасена: шкала супер-удара тоже цела (gearOnMiss)
   later(() => pop("Лиана держит серию!", "heal", "22%"), 700);
   return true;
 }
@@ -155,11 +156,27 @@ export function gearBossStart() {
   document.body.classList.toggle("lamp", !!gear().lamp);
   G.mirageUsed = false;
   G.lianaUsed = false;
+  G.lianaQ = -1;
+  G.superLag = null;
   G.rageShown = false;
 }
 
-/** Ошибка: Мудрость Сфинкса (+с на следующее слово), контрудар крыльев на уклоне. */
+/** Ошибка: шкала супер-удара гаснет, Мудрость Сфинкса (+с на следующее слово), контрудар крыльев на уклоне. */
 export function gearOnMiss(g, e, outcome, hitAt) {
+  // удар дошёл до героя — шкала супер-удара трескается и обнуляется; спасённая ошибка (щит, уклон, Мираж, Лиана) — нет
+  if (g.super && (G.super || 0) > 0 && !superKeeps(outcome, G.lianaQ === G.q)) {
+    G.superLag = G.super; // полоска гаснет, когда удар долетел (renderHUD)
+    G.super = 0;
+    later(() => {
+      G.superLag = null;
+      const bar = $("hero-super");
+      bar.classList.add("cracked"); // трещина видна, пока полоска гаснет
+      replay(bar, "crack");
+      later(() => bar.classList.remove("cracked", "crack"), 900);
+      noiseSweep(1800, 300, 0.22, 0.05, 2);
+      renderHUD();
+    }, hitAt);
+  }
   if (g.wisdom) {
     G.wisdomQ = G.q + 1;
     later(() => pop(`Мудрость Сфинкса: +${g.wisdom} с`, "heal", "22%"), hitAt + 450);

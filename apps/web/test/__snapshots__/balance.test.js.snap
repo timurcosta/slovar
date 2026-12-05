@@ -827,6 +827,36 @@ exports[`магазин > цены прокачки 1`] = `
 }
 `;
 
+exports[`пробуждение оружия > пороги звёзд, урон за звезду, супер-удар на ★5 1`] = `
+{
+  "stars": [
+    "★1: 100 верных, урон +1",
+    "★2: 300 верных, урон +2",
+    "★3: 700 верных, урон +3",
+    "★4: 1500 верных, урон +4",
+    "★5: 3000 верных, урон +5",
+  ],
+  "super": {
+    "annihilate": "smite",
+    "blackhole": "starfall",
+    "bolt": "chain",
+    "bullets": "chain",
+    "bullets2": "chain",
+    "comet": "crystal",
+    "fire": "starfall",
+    "fireslash": "starfall",
+    "goldslash": "smite",
+    "nova": "smite",
+    "rail": "chain",
+    "rocket": "starfall",
+    "saber": "smite",
+    "scythe": "starfall",
+    "slash": "word",
+    "smash": "crystal",
+  },
+}
+`;
+
 exports[`развитие > наборы: вещи и бонусы, потолок сердец 1`] = `
 {
   "max": 2,

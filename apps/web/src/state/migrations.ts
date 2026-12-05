@@ -124,6 +124,7 @@ export function freshProfile(): Profile {
     eggs: {},
     wordblade: 0,
     path: { m: "", pts: 0, got: [] },
+    wpXp: {},
   };
 }
 
@@ -270,5 +271,12 @@ export function migrateProfile(stored: Partial<Profile> | null, legacyHero?: { x
   if (P.raid?.last && !(isMap(P.raid.last) && Number.isFinite(P.raid.last.hits))) delete P.raid.last;
   if (P.duels != null && !(isMap(P.duels) && typeof P.duels.day === "string" && Number.isFinite(P.duels.n)))
     delete P.duels;
+
+  // пробуждение оружия (декабрь 2026): у старых сохранений счётчика нет, битый заменяется пустым, мусор выкидывается
+  const wp = P.wpXp;
+  P.wpXp = {};
+  if (isMap(wp))
+    for (const [id, n] of Object.entries(wp as Record<string, unknown>))
+      if (typeof n === "number" && Number.isFinite(n) && n > 0) P.wpXp[id] = Math.floor(n);
   return P;
 }

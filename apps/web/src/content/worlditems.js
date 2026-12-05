@@ -50,7 +50,7 @@ export const ACT2_ITEMS = [
   {
     id: "sandsaber",
     slot: "weapon",
-    name: "Песчаная сабля",
+    name: "Клинок Самума",
     price: 8500,
     lvl: 20,
     ...W(1, "first"),
@@ -58,7 +58,7 @@ export const ACT2_ITEMS = [
     fx: "sandslash",
     col: "#f0c070",
     super: "samum",
-    perk: "Урон 270, изогнутый разрез с песком. СУПЕР «Самум»: вихрь крутит босса",
+    perk: "Урон 270, изогнутый разрез с песком. СУПЕР «Буря Самума»: смерч крутит босса",
   },
   {
     id: "sandaura",
@@ -108,7 +108,7 @@ export const ACT2_ITEMS = [
   {
     id: "vinewhip",
     slot: "weapon",
-    name: "Лиана-хлыст",
+    name: "Хлыст Изумрудного Змея",
     price: 12000,
     lvl: 22,
     ...W(2, "first"),
@@ -116,7 +116,7 @@ export const ACT2_ITEMS = [
     fx: "vine",
     col: "#5cc95c",
     super: "thorns",
-    perk: "Урон 300, щелчок лианой. СУПЕР «Шипы джунглей»: колючки бегут к боссу",
+    perk: "Урон 300, змеиный хлыст жалит босса. СУПЕР «Ярость Джунглей»: колючки бегут к боссу",
   },
   {
     id: "fireflies",
@@ -210,7 +210,7 @@ export const ACT2_ITEMS = [
   {
     id: "crystalpick",
     slot: "weapon",
-    name: "Хрустальная кирка",
+    name: "Сокрушитель Самоцветов",
     price: 0,
     gift: true,
     trophy: true,
@@ -221,13 +221,13 @@ export const ACT2_ITEMS = [
     col: "#e88af0",
     super: "crystal",
     breakAll: true,
-    perk: "Урон 330, разбивает оба щита панциря одним ударом. СУПЕР «Кристальный обвал»",
+    perk: "Урон 330, разбивает оба щита панциря одним ударом. СУПЕР «Обвал Самоцветов»",
   },
   // ---------- Мир 4: Неон-город (МИФ, ур. 26–27). Трофей — костюм ----------
   {
     id: "neondisc",
     slot: "weapon",
-    name: "Неоновый диск",
+    name: "Кибер-Чакрам",
     price: 17000,
     lvl: 26,
     ...W(4, "first"),
@@ -235,7 +235,7 @@ export const ACT2_ITEMS = [
     fx: "disc",
     col: "#45d1e6",
     super: "chain",
-    perk: "Урон 360, диск летит туда и обратно. СУПЕР «Цепная молния»: босс и все его помощники",
+    perk: "Урон 360, неоновое кольцо летит туда и обратно. СУПЕР «Кибер-Молния»: босс и все его помощники",
   },
   {
     id: "dronewings",
@@ -286,7 +286,7 @@ export const ACT2_ITEMS = [
   {
     id: "lightspear",
     slot: "weapon",
-    name: "Копьё Света",
+    name: "Копьё Сверхсвета",
     price: 24000,
     lvl: 28,
     ...W(5, "first"),
@@ -294,7 +294,7 @@ export const ACT2_ITEMS = [
     fx: "thrust",
     col: "#fff3a0",
     super: "smite",
-    perk: "Урон 410, укол светом. СУПЕР «Столп света»",
+    perk: "Урон 410, укол чистым светом. СУПЕР «Небесный Столп» падает на босса",
   },
   {
     id: "radiance",

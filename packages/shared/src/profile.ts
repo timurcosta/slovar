@@ -198,6 +198,8 @@ export interface Profile {
   raidPaid?: string;
   /** Дуэли с призраками: day — день, n — наградных побед в этот день (до 3), w — побед над призраком по его id. */
   duels?: { day: string; n: number; w?: Record<string, number> } | null;
+  /** Пробуждение оружия: id оружия → верных ответов с ним в руке (звёзды ★1–★5 — AWAKEN_AT в progress/awaken.js). */
+  wpXp?: Record<string, number>;
 }
 
 /**

@@ -28,6 +28,7 @@ import {
 import { renderTasksTab, setPrefill, tasksSummary } from "./tasks.ts";
 import { drawHero } from "../render/hero.js";
 import { petStage } from "../content/pets.js";
+import { awakenStar } from "../progress/awaken.js";
 import { renderHistoryTab } from "./history.ts";
 import { heroInfo } from "./hero.ts";
 import { accessHTML, bindAccess, renderSettingsTab } from "./settings.ts";
@@ -336,6 +337,7 @@ function animateHero(p: NonNullable<Student["profile"]>) {
     ...p.equip,
     look: { hair: "auto", skin: "auto", eye: "auto", style: "classic", ...(p.look || {}) },
     petLv: petStage(p.petXp?.[p.equip.pet]),
+    wpStar: awakenStar(p.wpXp?.[p.equip.weapon]),
   };
   let fr = 0;
   drawHero(cv, eq, wrap, fr);

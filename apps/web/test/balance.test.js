@@ -10,6 +10,7 @@ import { PET_EGGS, PET_STAGES } from "../src/content/pets.js";
 import { SETS, SET_HEARTS_MAX } from "../src/content/sets.js";
 import { PATH_STEPS, PATH_STEP_PTS, pathTotals, stepReward } from "../src/progress/pathrules.ts";
 import { PATH_ITEMS } from "../src/content/pathitems.js";
+import { AWAKEN_AT, AWAKEN_DMG, AWAKEN_SUPER } from "../src/progress/awaken.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -110,6 +111,15 @@ describe("Путь героя", () => {
       }),
       total: pathTotals("2026-12"),
       items: PATH_ITEMS.map((i) => [i.id, i.slot, ...keys.filter((k) => i[k]).map((k) => `${k}=${i[k]}`)].join(" ")),
+    }).toMatchSnapshot();
+  });
+});
+
+describe("пробуждение оружия", () => {
+  it("пороги звёзд, урон за звезду, супер-удар на ★5", () => {
+    expect({
+      stars: AWAKEN_AT.map((n, i) => `★${i + 1}: ${n} верных, урон +${(i + 1) * AWAKEN_DMG}`),
+      super: AWAKEN_SUPER,
     }).toMatchSnapshot();
   });
 });

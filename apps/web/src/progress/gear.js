@@ -3,6 +3,7 @@ import { ITEM } from "../content/items.js";
 import { BREATH, PET_STAGES, petStage } from "../content/pets.js";
 import { setBonus } from "../content/sets.js";
 import { wordbladeDmg } from "../content/worlditems.js";
+import { awakenDmg, awakenStar, awakenSuper } from "./awaken.js";
 import { P } from "../state/profile.ts";
 import { settings } from "../state/settings.ts";
 
@@ -15,10 +16,12 @@ export function gear(eq = P.equip) {
   const up = P.up || {},
     sets = setBonus(eq);
   // питомец растёт от верных ответов с ним (PET_STAGES), драконий набор — огонь дважды
+  // пробуждение оружия ★1–★5 (progress/awaken.js): +1 урона за звезду, на ★5 — супер-удар, если своего нет
+  const wpN = P.wpXp?.[eq.weapon] || 0;
   const breath2 = sets.breath2 && !!BREATH[eq.pet],
     petDmg = p.dmgPlus ? (p.dmgPlus + PET_STAGES[petStage(P.petXp?.[eq.pet])].dmg) * (breath2 ? 2 : 1) : 0;
   return {
-    dmg: (w.grow ? wordbladeDmg(P.wordblade) : w.dmg || 10) + petDmg + (up.str || 0), // вместе с питомцем
+    dmg: (w.grow ? wordbladeDmg(P.wordblade) : w.dmg || 10) + awakenDmg(wpN) + petDmg + (up.str || 0), // вместе с питомцем
     petDmg, // доля питомца: он бьёт её сам, своей атакой
     fx: w.fx,
     fxCol: w.col,
@@ -43,7 +46,7 @@ export function gear(eq = P.equip) {
     critMult: (p.critMult || 2) + (sets.gem ? 0.5 : 0),
     critAt: sets.constel ? 2 : 3,
     // Акт 2 (content/worlditems.js, battle/gearfx.js, battle/super.js)
-    super: w.super || null, // супер-удар оружия: шкала копится от верных ответов
+    super: awakenSuper(w, awakenStar(wpN)), // супер-удар оружия: шкала копится от верных ответов
     superNeed: sets.overload ? 6 : 8,
     breakAll: !!w.breakAll, // кирка разбивает оба щита панциря сразу
     volley: p.volley || null, // залп питомца каждый n-й верный ответ
