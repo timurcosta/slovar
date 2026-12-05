@@ -2421,6 +2421,14 @@ const SCENARIOS = [
   { name: "tablet", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 820, height: 1180 }, run: bigScreens },
   { name: "laptop", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 1024, height: 768 }, run: bigScreens },
   { name: "desktop", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 1440, height: 900 }, run: bigScreens },
+  // Путь героя: середина октября, ступень 14 и две награды ждут (сундук и монеты), бой с новой ступенью, 30-я ступень
+  // и вещь месяца (на главной, в лавке — замки других месяцев), смена месяца с автовыдачей. Функции — в конце файла.
+  {
+    name: "path",
+    kid: pathKid({ m: "2026-10", pts: 448, got: [...pathSteps(1, 9), 11, 12, 13] }, "ABC234"),
+    storage: ACT2_STORAGE,
+    run: pathRun,
+  },
 ];
 
 const tick = (p, ms = 400) => p.clock.runFor(ms);
@@ -3218,3 +3226,164 @@ if (errors.length) {
   process.exit(1);
 }
 console.log(`OK: ${ran} сценария, скриншоты в ${path.relative(process.cwd(), outDir) || "."}`);
+
+// ---------- Путь героя (сценарий path). Объявления функций всплывают, поэтому их можно держать в конце файла ----------
+function pathSteps(a, b) {
+  return Array.from({ length: b - a + 1 }, (_, i) => a + i);
+}
+function pathKid(path, code) {
+  return { name: "Тест", code, profile: { ...VETERAN, path } };
+}
+/** Бой «Новые слова» и n верных ответов (слова ACT2_WORDS). */
+async function pathFight(p, n) {
+  await p.click("#btn-train-new");
+  await tick(p);
+  if (await has(p, "#btn-fight:visible")) {
+    await p.click("#btn-fight");
+    await tick(p, 800);
+  }
+  for (let i = 0; i < n; i++) {
+    await act2Answer(p);
+    await tick(p, i < n - 1 ? 1500 : 300);
+  }
+}
+/** Тосты на скриншотах: без анимации появления и исчезновения (иначе снимок ловит её конец — пусто). */
+function pathToasts(pg) {
+  return pg.addStyleTag({ content: ".toast{animation:none!important}" });
+}
+/** Экран пути: верх и низ дорожки (полоска «Назад» прилипает к низу окна, полный снимок прячет под ней ряд). */
+async function pathScreen(pg, shot, name) {
+  await pg.evaluate(() => window.scrollTo(0, 0));
+  await shot(name);
+  await pg.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await shot(name + "-road");
+}
+async function pathRun(p, shot, { store, expect }) {
+  const prof = (pg) => pg.evaluate(() => JSON.parse(localStorage.getItem("sb2_profile")));
+  await pathToasts(p);
+  await enter(p, shot);
+  await tick(p, 5000); // тосты достижений при входе (через 1.2 с) разошлись
+  expect(await p.isVisible("#path-badge"), "на плитке «Путь» нет «!», хотя награды ждут");
+  await shot("01-home");
+  await p.click("#btn-path");
+  await tick(p);
+  expect((await p.textContent("#path-info")).includes("Осталось дней: 17"), "не видно «Осталось дней: 17»");
+  expect((await p.textContent("#path-prog")).includes("до следующей — 2 ответа"), "не видно, сколько до ступени");
+  await pathScreen(p, shot, "02-screen");
+  // маленький телефон: экран пути и ряд плиток на главной
+  await p.setViewportSize({ width: 360, height: 640 });
+  await tick(p);
+  await pathScreen(p, shot, "02b-screen-360");
+  await p.click("#btn-path-back");
+  await tick(p);
+  await p.locator(".tiles").scrollIntoViewIfNeeded();
+  await shot("02c-home-tiles-360");
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.click("#btn-path");
+  await tick(p);
+  // сундук 2 на ступени 10: трясётся, потом открывается
+  const before = await prof(p);
+  await p.click('#path-road button[data-n="10"]');
+  await tick(p, 300);
+  await shot("03-chest");
+  await tick(p, 700);
+  await shot("04-chest-open");
+  await p.click("#path-pop-ok");
+  await tick(p);
+  // монеты на ступени 14
+  await p.click('#path-road button[data-n="14"]');
+  await tick(p, 300);
+  await shot("05-coins");
+  await p.click("#path-pop-ok");
+  await tick(p);
+  await pathScreen(p, shot, "06-claimed");
+  const got = await prof(p);
+  expect(got.path.got.includes(10) && got.path.got.includes(14), "ступени 10 и 14 не забраны");
+  expect(got.coins - before.coins >= 58 + 61, `за ступени пришло мало монет: ${got.coins - before.coins}`);
+  await p.click("#btn-path-back");
+  await tick(p);
+  expect(!(await p.isVisible("#path-badge")), "«!» на плитке «Путь» остался, хотя всё забрано");
+  // бой: два верных ответа — ступень 15, тост не мешает бою
+  await pathFight(p, 2);
+  expect((await p.textContent("#toasts")).includes("Путь героя: ступень 15!"), "в бою нет тоста о новой ступени");
+  await shot("07-battle-toast");
+  await p.click("#btn-quit");
+  await tick(p, 3500);
+  expect(await p.isVisible("#path-badge"), "после новой ступени на плитке нет «!»");
+
+  // 30-я ступень: последний верный ответ в бою, вещь месяца (октябрь — Тыквенный шлем), лавка с замками
+  const url = p.url().replace(/#.*$/, "");
+  const fullKid = pathKid({ m: "2026-10", pts: 898, got: pathSteps(1, 29) }, "PTH234");
+  const full = await openPage("path-full", url, { ...(await addKid(store, fullKid)), ...ACT2_STORAGE });
+  const f = full.p;
+  try {
+    await pathToasts(f);
+    await enter(f);
+    await tick(f, 5000);
+    await pathFight(f, 2);
+    expect((await f.textContent("#toasts")).includes("Путь героя пройден!"), "нет тоста «Путь героя пройден!»");
+    await full.shot("01-battle-done");
+    await f.click("#btn-quit");
+    await tick(f, 3500);
+    await f.click("#btn-path");
+    await tick(f);
+    await pathScreen(f, full.shot, "02-screen");
+    await f.click('#path-road button[data-n="30"]');
+    await tick(f, 2800); // конфетти улетело
+    await full.shot("03-item");
+    await f.click("#path-pop-wear");
+    await tick(f);
+    await full.shot("04-worn");
+    await f.click("#btn-path-back");
+    await tick(f, 1100);
+    await full.shot("05-home");
+    await f.click("#btn-shop");
+    await tick(f);
+    await f.click('#tabs .tab[data-s="helmet"]');
+    await tick(f);
+    await f.locator('.icard[data-try="path10"]').scrollIntoViewIfNeeded();
+    await full.shot("06-shop-helmet");
+    await f.click('.icard[data-try="path01"]');
+    await tick(f);
+    expect((await f.textContent("#keeper-say")).includes("только в январе"), "Котофей не говорит, когда вещь пути");
+    await f.locator('.icard[data-try="path01"]').scrollIntoViewIfNeeded();
+    await full.shot("07-shop-locked-try");
+    await f.click('#tabs .tab[data-s="back"]');
+    await tick(f);
+    await f.locator('.icard[data-try="path12"]').scrollIntoViewIfNeeded();
+    await full.shot("08-shop-back");
+    const pf = await prof(f);
+    expect(pf.owned.path10 === 1 && pf.equip.helmet === "path10", "вещь месяца не получена или не надета");
+    expect(pf.tot.paths === 1 && pf.ach.path1 === 1, "нет достижения «Прошёл Путь героя»");
+    await full.dump("path-full");
+  } catch (e) {
+    errors.push(`[path-full] шаг упал: ${e.message.split("\n")[0]}`);
+    await full.shot("FAILED");
+  }
+  await full.ctx.close();
+
+  // смена месяца: путь сентября остался с 21-й по 30-ю незабранными — они приходят сами, путь октября с нуля
+  const oldKid = pathKid({ m: "2026-09", pts: 905, got: pathSteps(1, 20) }, "PTM234");
+  const old = await openPage("path-month", url, { ...(await addKid(store, oldKid)), ...ACT2_STORAGE });
+  const o = old.p;
+  try {
+    await pathToasts(o);
+    await enter(o);
+    await tick(o, 400); // тост через 0.7 с после главной, раньше достижений (они через 1.2 с)
+    expect((await o.textContent("#toasts")).includes("Путь героя за сентябрь"), "нет тоста об автовыдаче");
+    await old.shot("01-home-toast");
+    const po = await prof(o);
+    expect(po.owned.path09 === 1, "вещь сентября не выдана при смене месяца");
+    expect(po.path.m === "2026-10" && po.path.pts === 0 && !po.path.got.length, "путь октября не начался с нуля");
+    expect(po.coins - VETERAN.coins >= 640 + 79, `автовыдача дала мало монет: ${po.coins - VETERAN.coins}`);
+    await tick(o, 3500);
+    await o.click("#btn-path");
+    await tick(o);
+    await pathScreen(o, old.shot, "02-new-month");
+    await old.dump("path-month");
+  } catch (e) {
+    errors.push(`[path-month] шаг упал: ${e.message.split("\n")[0]}`);
+    await old.shot("FAILED");
+  }
+  await old.ctx.close();
+}

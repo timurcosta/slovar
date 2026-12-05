@@ -83,4 +83,6 @@ export const LOOK_FULLHELM = [
   "sphinxhelm",
   "jaguarhelm",
   "minerhelm",
+  "path02",
+  "path10",
 ]; // cover the top of the head

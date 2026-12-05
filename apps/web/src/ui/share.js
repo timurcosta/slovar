@@ -43,8 +43,8 @@ function outlined(x, text, px, y, size, fill, align = "center") {
 
 /** Самая дорогая надетая вещь — ею и хвастаемся. */
 function bestItem() {
-  // трофеи миров бесплатны, но ценнее мифа; Клинок Владыки Слова — как ГИПЕР
-  const worth = (it) => it.price || (it.act2 ? 120000 : it.trophy ? 15000 : 0);
+  // трофеи миров и вещи Пути героя бесплатны, но ценнее мифа; Клинок Владыки Слова — как ГИПЕР
+  const worth = (it) => it.price || (it.act2 ? 120000 : it.trophy || it.path ? 15000 : 0);
   let best = null;
   for (const id of Object.values(P.equip)) {
     const it = ITEM[id];

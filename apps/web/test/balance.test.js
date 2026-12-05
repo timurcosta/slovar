@@ -8,6 +8,8 @@ import { RAGE_MUL, SUPER_MUL, SUPER_NEED } from "../src/progress/superrules.js";
 import { MAXL, levelOf } from "../src/progress/levels.ts";
 import { PET_EGGS, PET_STAGES } from "../src/content/pets.js";
 import { SETS, SET_HEARTS_MAX } from "../src/content/sets.js";
+import { PATH_STEPS, PATH_STEP_PTS, pathTotals, stepReward } from "../src/progress/pathrules.ts";
+import { PATH_ITEMS } from "../src/content/pathitems.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -93,6 +95,21 @@ describe("развитие", () => {
     expect({
       stages: PET_STAGES.map((s) => `${s.name}: ${s.at} ответов, +${s.dmg}`),
       eggs: PET_EGGS.map((e) => `${e.pet} за «${e.boss}»: ${e.need} ответов`),
+    }).toMatchSnapshot();
+  });
+});
+
+describe("Путь героя", () => {
+  it("награды ступеней, итог месяца и вещи месяца", () => {
+    const keys = ["shield", "xpMul", "time", "dodge"];
+    expect({
+      step: `${PATH_STEPS} ступеней по ${PATH_STEP_PTS} очков (верный 1, «Пишу сам» 2)`,
+      steps: Array.from({ length: PATH_STEPS }, (_, i) => {
+        const r = stepReward(i + 1, "2026-12");
+        return `${i + 1}: ${r.kind === "coins" ? `${r.coins} монет` : r.kind === "chest" ? `сундук ${r.tier}` : r.id}`;
+      }),
+      total: pathTotals("2026-12"),
+      items: PATH_ITEMS.map((i) => [i.id, i.slot, ...keys.filter((k) => i[k]).map((k) => `${k}=${i[k]}`)].join(" ")),
     }).toMatchSnapshot();
   });
 });

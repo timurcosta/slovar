@@ -106,6 +106,53 @@ const ICONS = {
     "KKKKKKKKK",
   ],
 };
+// Путь героя: плитка на главной (извилистая дорога к флажку) и сундуки ступеней 1/2/3 (+ открытый)
+Object.assign(ICONS, {
+  path: [
+    ".......KRRR",
+    ".......KRR.",
+    ".......KR..",
+    "...DDDDK...",
+    "..DDEDD....",
+    "..DD.......",
+    "...DDEDDD..",
+    "......EDD..",
+    ".......DD..",
+    "..DDDEDDD..",
+    ".DDE.......",
+    "DD.........",
+  ],
+  chest1: chest("B", "S", "S"),
+  chest2: chest("B", "Y", "W"),
+  chest3: chest("Y", "R", "L"),
+  chesto: [
+    ".DDDDDDDDD.",
+    "DYYYYYYYYYD",
+    "DYBBBBBBBYD",
+    ".DDDDDDDDD.",
+    "..L.L.L.L..",
+    ".LWLWLWLWL.",
+    "DYYYYWYYYYD",
+    "DBBBBYBBBBD",
+    "DBBBBBBBBBD",
+    "DDDDDDDDDDD",
+  ],
+});
+/** Сундук: корпус, полосы, замок. */
+function chest(body, band, lock) {
+  return [
+    "..DDDDDDD..",
+    ".DXXXXXXXD.",
+    "DXXXXXXXXXD",
+    "DXXXXXXXXXD",
+    "DZZZZQZZZZD",
+    "DXXXXZXXXXD",
+    "DXXXXXXXXXD",
+    "DZXXXXXXXZD",
+    "DXXXXXXXXXD",
+    "DDDDDDDDDDD",
+  ].map((r) => r.replace(/X/g, body).replace(/Z/g, band).replace(/Q/g, lock));
+}
 export function iconSVG(name) {
   const rows = ICONS[name],
     w = Math.max(...rows.map((r) => r.length));

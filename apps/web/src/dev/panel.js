@@ -21,6 +21,9 @@ import { addScreen, show } from "../ui/screens.js";
 import { home } from "../ui/screens/home.js";
 import { showAct2End, showAct2Story, showStory } from "../ui/screens/intro.js";
 import { showTitle } from "../ui/screens/title.js";
+import { openPath } from "../ui/screens/path.js";
+import { ensurePath } from "../progress/path.js";
+import { monthKey } from "../progress/pathrules.ts";
 
 const TABS = [
   ["bosses", "Боссы"],
@@ -169,12 +172,31 @@ function screensTab(body) {
     <button class="btn small" id="dev-story">История</button>
     <button class="btn small" id="dev-home">Главная</button>
     <button class="btn small" id="dev-act2">Комикс Акта 2</button>
-    <button class="btn small" id="dev-act2end">Конец Акта 2</button></div>`;
+    <button class="btn small" id="dev-act2end">Конец Акта 2</button></div>
+    <div class="dev-list"><label>Путь героя, очки (30 на ступень): <input id="dev-path" type="number" min="0" max="900" step="30" value="${P.path?.pts ?? 0}"></label>
+    <button class="btn small" id="dev-path-set">Задать и открыть Путь</button>
+    <button class="btn small" id="dev-path-month">Прошлый месяц (автовыдача)</button></div>`;
   $("dev-title").onclick = showTitle;
   $("dev-story").onclick = showStory;
   $("dev-home").onclick = home;
   $("dev-act2").onclick = () => showAct2Story();
   $("dev-act2end").onclick = () => showAct2End();
+  // Путь героя: очки этого месяца (забранные ступени выше нового числа снимаются) и смена месяца
+  $("dev-path-set").onclick = () => {
+    const pts = Math.max(0, +$("dev-path").value || 0),
+      p = ensurePath();
+    p.pts = pts;
+    p.got = p.got.filter((n) => n <= Math.floor(pts / 30));
+    save();
+    openPath();
+  };
+  $("dev-path-month").onclick = () => {
+    const d = new Date();
+    d.setDate(0); // последний день прошлого месяца
+    ensurePath().m = monthKey(d); // следующий ensurePath увидит новый месяц и выдаст незабранное
+    save();
+    home();
+  };
 }
 
 /** Бой-песочница: снимок профиля, экипировка из меню, огромный запас жизней у босса. */

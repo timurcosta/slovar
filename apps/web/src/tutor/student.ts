@@ -30,6 +30,7 @@ import { renderHistoryTab } from "./history.ts";
 import { heroInfo } from "./hero.ts";
 import { accessHTML, bindAccess, renderSettingsTab } from "./settings.ts";
 import { mountHomework } from "./homework.ts";
+import { monthKey, pathLine } from "../progress/pathrules.ts";
 
 const TABS: [string, string][] = [
   ["", "Обзор"],
@@ -217,6 +218,7 @@ function weekPanel(s: Student, lvl: number): string {
       </div>
       <div class="stats wstats">${tile("Дней с игрой", `${w.days} из 7`)}${tile("Минут", w.min)}${tile("Выучено", w.learned)}${tile("Забыто", w.forgot, w.forgot ? "bad" : "")}</div>
       <p class="note">${esc(todayLine)} · дней подряд: ${p.days?.streak ?? 0} · ${esc(TITLES[lvl - 1])} <a class="link" href="${tabUrl(s.id, "history")}">История →</a></p>
+      <p class="note" id="t-path">${esc(pathLine(p.path, monthKey(new Date())))}</p>
     </div>`;
 }
 
