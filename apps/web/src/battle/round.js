@@ -1301,7 +1301,7 @@ function resolve(ok, timeout) {
     const petAt = petRun ? petStartAt(delay) : delay + 140,
       petHit = petAt + petHitDelay();
     if (!blocked) later(petAttack, petAt);
-    growOnCorrect(petHit); // питомец растёт, яйца греются (battle/growth.js)
+    const growEnd = growOnCorrect(petHit); // питомец растёт (сцена превращения), яйца греются (battle/growth.js)
     later(() => {
       if (blocked) {
         // щит на боссе разлетается: видно, что удар не пропал, а сломал защиту
@@ -1455,6 +1455,7 @@ function resolve(ok, timeout) {
         volleyEnd,
         gearEnd,
         formAt ? formAt + 1500 : 0,
+        growEnd,
       ),
     );
   } else {

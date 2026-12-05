@@ -1714,6 +1714,147 @@ async function act2W45Glance(p, shot) {
   await shot("08-colossus");
 }
 
+/** Котик в шаге от «Боевого кота», Мини-дракон уже взрослый (превращение ещё не видел) и в шаге от легенды. */
+const PETS_KID = {
+  name: "Тест",
+  settings: HATCH_KID.settings,
+  profile: {
+    ...HATCH_KID.profile,
+    owned: { cat: 1, minidragon: 1, tubeteika: 1, tatarc: 1 },
+    eggs: {},
+    petXp: { cat: 499, minidragon: 1999 },
+    petSeen: {},
+  },
+};
+/** Сцена превращения: кадры через times мс после верного ответа. */
+async function petsAnswer(p, shot, name, times) {
+  await answerTask(p);
+  for (let i = 0; i < times.length; i++) {
+    await tick(p, times[i]);
+    if (shot) await shot(`${name}-${i + 1}`);
+  }
+}
+async function petsScenario(p, shot, { ctx, expect }) {
+  // Клякса: без подлянок; ошибки через раз — без критов, чтобы босс дожил до ульты
+  const toBoss0 = async () => {
+    await p.click("#map .bcard[data-i='1']");
+    await tick(p);
+    await p.click("#btn-fight");
+    await tick(p, 800);
+  };
+  // ещё 4 верных — ульта заряжена (5 верных за бой, считая тот, на котором питомец вырос)
+  const charge = async () => {
+    for (let i = 0; i < 4; i++) {
+      await answerTask(p, false);
+      await tick(p, 2400);
+      await answerTask(p);
+      await tick(p, 2400);
+    }
+    await tick(p, 600);
+  };
+  await enter(p);
+  await tick(p, 1100);
+  await shot("01-home");
+  expect((await p.textContent("#home-grow")).includes("Котик → Боевой кот · 499 из 500"), "в карточке нет пути Котика");
+  // Котик → Боевой кот прямо в бою: пауза, свечение, вспышка, новый облик, крик
+  await toBoss0();
+  await shot("02-before");
+  await petsAnswer(p, shot, "03-evolve", [900, 500, 450, 500, 900]);
+  await tick(p, 1200);
+  const prof = await p.evaluate(() => JSON.parse(localStorage.getItem("sb2_profile")));
+  expect(prof.petXp.cat === 500 && prof.petSeen.cat === 1, "Котик не вырос или превращение не отмечено");
+  await charge();
+  await shot("04-ult-ready");
+  expect(await has(p, "#pet-cv.ult-ready"), "ульта не зарядилась после 5 верных");
+  expect((await p.textContent(".ult-tag")).includes("Жми"), "над питомцем нет «Жми!»");
+  await p.click("#pet-cv");
+  for (const [i, ms] of [200, 400, 300, 500].entries()) {
+    await tick(p, ms);
+    await shot(`05-ult-${i + 1}`);
+  }
+  expect(!(await has(p, "#pet-cv.ult-ready")), "ульта не потратилась");
+  expect(!(await has(p, "#boss-over:not([hidden])")), "ульта добила или открыла окно");
+  await tick(p, 2000);
+  await p.click("#btn-quit");
+  await tick(p, 1200);
+  expect(!(await has(p, "#hatch:not([hidden])")), "превращение, показанное в бою, всплыло снова на главной");
+  await shot("06-home-adult");
+  // имя питомца из карточки героя
+  await p.click("#btn-pet-name");
+  await tick(p);
+  await p.fill("#pet-name-in", "Барсик 2!");
+  await tick(p);
+  await shot("07-name");
+  await p.click("#btn-name-ok");
+  await tick(p, 600);
+  await shot("08-home-named");
+  expect((await p.textContent("#home-grow")).includes("Барсик (Боевой кот)"), "имени питомца нет в карточке");
+  // Мини-дракон вырос без сцены (1999 ответов): надели — превращение окном на главной
+  await p.click("#btn-shop");
+  await tick(p);
+  await p.click('#tabs .tab[data-s="pet"]');
+  await tick(p);
+  await p.click('[data-eq="minidragon"]');
+  await tick(p);
+  await p.click("#btn-shop-back");
+  await tick(p, 1200);
+  expect(await has(p, "#hatch:not([hidden])"), "нет окна превращения на главной");
+  await shot("09-home-evolve");
+  await tick(p, 1300);
+  await shot("10-home-evolved");
+  await p.click("#btn-evo-ok");
+  await tick(p, 600);
+  await shot("11-home-dragon");
+  // в бою — легенда, ульта клавишей U
+  await toBoss0();
+  await petsAnswer(p, shot, "12-legend", [900, 500, 450, 1400]);
+  await tick(p, 1600);
+  await charge();
+  await shot("13-legend-ready");
+  await p.keyboard.press("u");
+  for (const [i, ms] of [300, 400, 400].entries()) {
+    await tick(p, ms);
+    await shot(`14-legend-ult-${i + 1}`);
+  }
+  expect(!(await has(p, "#pet-cv.ult-ready")), "клавиша U не запустила ульту");
+  await tick(p, 2000);
+  await p.click("#btn-quit");
+  await tick(p, 1200);
+  await shot("15-home-legend");
+  // все питомцы на всех ступенях крупно: рисовалка из исходников (render/hero.js) на этой же странице
+  const src = path.resolve("apps/web/src");
+  await ctx.route("**/petsrc/**", (route) =>
+    route.fulfill({ path: path.join(src, new URL(route.request().url()).pathname.replace(/^\/petsrc\//, "")) }),
+  );
+  const ids = await p.evaluate(async () => {
+    const { ITEMS } = await import("/petsrc/content/items.js");
+    const { PET_SPR } = await import("/petsrc/content/pets.js");
+    return ITEMS.filter((i) => i.slot === "pet" && PET_SPR[i.id]).map((i) => i.id);
+  });
+  const parts = Array.from({ length: Math.ceil(ids.length / 4) }, (_, i) => ids.slice(i * 4, i * 4 + 4));
+  for (const [n, part] of parts.entries()) {
+    await p.evaluate(async (part) => {
+      const { drawPet } = await import("/petsrc/render/hero.js");
+      const { stageName } = await import("/petsrc/content/petforms.js");
+      const g = document.createElement("div");
+      g.id = "check-gallery";
+      g.style.cssText =
+        "position:fixed;inset:0;z-index:9999;background:#fff;display:grid;grid-template-columns:repeat(3,1fr);align-content:start;gap:4px;padding:4px;font:10px/1.1 sans-serif;color:#1d2f5c";
+      for (const pet of part)
+        for (let lv = 0; lv < 3; lv++) {
+          const d = document.createElement("div"),
+            c = document.createElement("canvas");
+          drawPet(c, { pet, petLv: lv }, 0);
+          c.style.cssText = `display:block;width:${c.width * 5}px;image-rendering:pixelated;background:${lv === 1 ? "#1d2f5c" : "#eef3fb"}`;
+          d.append(c, stageName(pet, lv));
+          g.append(d);
+        }
+      document.body.append(g);
+    }, part);
+    await p.screenshot({ path: path.join(outDir, `pets-all-${n + 1}.png`), animations: "disabled" });
+    await p.evaluate(() => document.getElementById("check-gallery").remove());
+  }
+}
 const SCENARIOS = [
   {
     // учитель завёл ученика «Тест» с кодом ABC234, ученик открывает игру впервые
@@ -2421,6 +2562,9 @@ const SCENARIOS = [
   { name: "tablet", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 820, height: 1180 }, run: bigScreens },
   { name: "laptop", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 1024, height: 768 }, run: bigScreens },
   { name: "desktop", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 1440, height: 900 }, run: bigScreens },
+  // эволюция питомцев: Котик 499/500 превращается в бою, ульта пальцем; имя; Мини-дракон вырос без сцены —
+  // превращение окном на главной, в бою становится легендой, ульта клавишей U; все питомцы на всех ступенях крупно
+  { name: "pets", kid: PETS_KID, run: petsScenario },
 ];
 
 const tick = (p, ms = 400) => p.clock.runFor(ms);

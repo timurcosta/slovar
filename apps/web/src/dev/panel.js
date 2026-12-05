@@ -17,6 +17,10 @@ import { G, startCustom } from "../battle/run.js";
 import { renderHUD } from "../battle/hud.js";
 import { answer } from "../battle/round.js";
 import { petAttack } from "../battle/effects.js";
+import { petUlt } from "../battle/petult.js";
+import { PET_STAGES, petStage } from "../content/pets.js";
+import { stageName } from "../content/petforms.js";
+import { ultFresh } from "../content/petrules.ts";
 import { addScreen, show } from "../ui/screens.js";
 import { home } from "../ui/screens/home.js";
 import { showAct2End, showAct2Story, showStory } from "../ui/screens/intro.js";
@@ -36,6 +40,7 @@ let tab = "bosses",
   equip = { ...P.equip },
   backup = null,
   god = true,
+  petLv = 0, // ступень питомца в песочнице: 0 малыш, 1 взрослый, 2 легенда
   frame = 0;
 
 const sec = document.createElement("section");
@@ -56,7 +61,7 @@ bar.className = "dev-bar";
 bar.hidden = true;
 bar.innerHTML = `
   <button data-a="ok">Верно</button><button data-a="crit">Крит</button><button data-a="bad">Ошибка</button>
-  <button data-a="pet">Питомец</button><button data-a="rage">Ярость</button><button data-a="charge">Заряд</button><button data-a="trick">Подлянка</button><button data-a="kill">Добить</button>
+  <button data-a="pet">Питомец</button><button data-a="rage">Ярость</button><button data-a="charge">Заряд</button><button data-a="trick">Подлянка</button><button data-a="kill">Добить</button><button data-a="ult">Ульта питомца</button><button data-a="evo">Вырасти</button>
   <label><input type="checkbox" data-a="god" checked> Бессмертие</label>`;
 document.body.appendChild(bar);
 
@@ -115,6 +120,7 @@ function heroTab(body) {
   body.innerHTML = `
     <div class="dev-hero"><canvas id="dev-hero"></canvas><div>
       <p class="note">Песочница носит эту экипировку. Твой профиль не меняется.</p>
+      <label>Ступень питомца: <select id="dev-petlv">${PET_STAGES.map((s, i) => `<option value="${i}" ${i === petLv ? "selected" : ""}>${s.name} · ${esc(stageName(equip.pet, i) || "—")}</option>`).join("")}</select></label>
       <div class="row"><button class="btn small" id="dev-mine">Как у меня</button>
       <button class="btn small primary" id="dev-go">В бой: ${esc(BOSSES[boss].name)}</button></div>
     </div></div>
@@ -140,8 +146,13 @@ function heroTab(body) {
         render();
       }),
   );
+  $("dev-petlv").onchange = (e) => {
+    petLv = +e.target.value;
+    render();
+  };
   $("dev-mine").onclick = () => {
     equip = { ...P.equip };
+    petLv = petStage(P.petXp?.[equip.pet]);
     render();
   };
   $("dev-go").onclick = () => fight(BOSSES[boss]);
@@ -181,6 +192,9 @@ function screensTab(body) {
 function fight(b) {
   if (!backup) backup = { p: JSON.parse(JSON.stringify(P)), stats: JSON.parse(JSON.stringify(stats)) };
   Object.assign(P.equip, equip);
+  // ступень питомца из меню; превращение «уже показано», чтобы на главной не всплыло окно
+  P.petXp = { ...P.petXp, [equip.pet]: PET_STAGES[petLv].at };
+  P.petSeen = { ...P.petSeen, [equip.pet]: petLv };
   const play = settings.play;
   settings.play = "pick"; // кнопки «Верно»/«Ошибка» жмут варианты ответа
   startCustom({ ...b, hp: 99999, filter: tower >= 0 ? TOWER_FILTER[tower] : b.filter });
@@ -226,6 +240,16 @@ bar.addEventListener("click", (e) => {
   if (a === "charge") {
     G.charge = 4; // супер-удар со следующего слова (у босса с «Супер-ударом» видна шкала)
   }
+  if (a === "ult") {
+    // ульта сразу, без 5 верных ответов (у малыша — как у взрослого)
+    G.ult = { ...(G.ult || ultFresh()), ready: true, used: false };
+    petUlt();
+  }
+  if (a === "evo") {
+    // следующий верный ответ — превращение питомца в бою
+    const s = petStage(P.petXp?.[P.equip.pet]);
+    if (s < 2) P.petXp[P.equip.pet] = PET_STAGES[s + 1].at - 1;
+  }
   if (a === "kill") {
     G.hp = 1;
     renderHUD();
@@ -255,9 +279,9 @@ setInterval(() => {
   });
   sec
     .querySelectorAll("canvas[data-eq]")
-    .forEach((cv) => drawHero(cv, { ...equip, [slot]: cv.dataset.eq }, null, frame));
+    .forEach((cv) => drawHero(cv, { ...equip, [slot]: cv.dataset.eq, petLv }, null, frame));
   const hero = $("dev-hero");
-  if (hero) drawHero(hero, equip, null, frame);
+  if (hero) drawHero(hero, { ...equip, petLv }, null, frame);
 }, 170);
 
 window.addEventListener("hashchange", () => location.hash === "#dev" && open());

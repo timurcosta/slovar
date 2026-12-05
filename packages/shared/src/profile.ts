@@ -178,6 +178,10 @@ export interface Profile {
   rv: number;
   /** Версия формулы опыта. */
   xpv: number;
+  /** Превращения питомцев, которые ребёнок уже видел: id питомца → ступень (сцена — один раз). */
+  petSeen?: Record<string, number>;
+  /** Имена питомцев от ребёнка: id питомца → имя (буквы, пробел, дефис, до 12 знаков). */
+  petNames?: Record<string, string>;
 }
 
 /**
