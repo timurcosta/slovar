@@ -28,4 +28,13 @@ describe("heroInfo", () => {
     expect(pet.rarity).toMatch(/[а-я]/);
     expect(h).toMatchObject({ owned: 2, coins: 50, towerBest: 12, beaten: 3, medals: ["Охотник"] });
   });
+  it("выросший питомец — с именем ступени и именем от ученика", () => {
+    const pet = (p: object) =>
+      heroInfo({ equip: { pet: "cat" }, ...p } as never).rows.find((r) => r.slot === "Питомец")!;
+    expect(pet({}).name).toBe("Котик Оскар");
+    expect(pet({ petXp: { cat: 600 } }).name).toBe("Котик Оскар · Боевой кот");
+    expect(pet({ petXp: { cat: 2000 }, petNames: { cat: "Барсик" } }).name).toBe(
+      "Котик Оскар · Кот-Громовержец «Барсик»",
+    );
+  });
 });

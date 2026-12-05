@@ -90,6 +90,7 @@
   left: 50%;
   top: 24%;
   z-index: 6;
+  width: max-content;
   max-width: 94%;
   transform: translateX(-50%);
   padding: 4px 10px;
