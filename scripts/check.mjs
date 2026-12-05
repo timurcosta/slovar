@@ -1794,9 +1794,12 @@ async function topicsBattle(p, shot, expect, mode, wrongOn) {
       if (await has(p, "#btn-next:visible")) await p.click("#btn-next");
       else if (await has(p, "#btn-again:visible")) await p.click("#btn-again");
       await tick(p, 800);
+      // «Дальше» после победы ведёт к знакомству со следующим боссом, «На главную» — домой
       if (await has(p, "#btn-campaign:visible")) {
         await p.click("#btn-campaign");
         await tick(p, 600);
+      }
+      if (await has(p, "#btn-fight:visible")) {
         await p.click("#btn-fight");
         await tick(p, 800);
       }
