@@ -1,10 +1,5 @@
 /* Путь героя: вещь месяца на герое, дорожка-змейка из 30 ступеней, окошко награды. */
 
-/* плиток на главной стало больше четырёх (Путь, позже Арена) — два ряда по три, подписи не режутся */
-.tiles:has(> .tile:nth-child(5)) {
-  grid-template-columns: repeat(3, 1fr);
-}
-
 .path-top {
   display: grid;
   grid-template-columns: auto 1fr;

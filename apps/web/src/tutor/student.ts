@@ -33,6 +33,7 @@ import { heroInfo } from "./hero.ts";
 import { accessHTML, bindAccess, renderSettingsTab } from "./settings.ts";
 import { mountHomework } from "./homework.ts";
 import { monthKey, pathLine } from "../progress/pathrules.ts";
+import { raidNoteHTML } from "./arena.ts";
 
 const TABS: [string, string][] = [
   ["", "Обзор"],
@@ -239,6 +240,7 @@ function overviewTab(root: HTMLElement, s: Student, lvl: number) {
   root.innerHTML = `
     ${homeworkPanel(s)}
     ${weekPanel(s, lvl)}
+    ${raidNoteHTML(s)}
     <div class="panel">
       <div class="row tutor-top"><h2>Задания</h2><a class="link" href="${tabUrl(s.id, "tasks")}">${tasks ? "Все задания →" : "Задать →"}</a></div>
       ${tasks || `<p class="note">Открытых заданий нет.</p>`}

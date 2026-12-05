@@ -1,0 +1,241 @@
+/* Арена (ui/screens/arena.js): босс недели, дуэли с призраками, плитка на главной. */
+
+/* 5–6 плиток на главной (Арена, Путь): по три в ряд на любом экране — в один ряд «Достижения» не влезают */
+.tiles:has(> .tile:nth-child(5)) {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+#s-arena {
+  gap: 12px;
+}
+#arena-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.raid-h {
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.raid-h small {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+/* босс недели: тёмное окно, как сцена боя, босс крупно и его реплика */
+.raid-scene {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 150px;
+  padding: 10px 10px 0;
+  background: linear-gradient(#0000 70%, #2c2350 70%), radial-gradient(circle at 50% 30%, #3a3270, #17153a 70%);
+  border: 2px solid var(--ink);
+  overflow: hidden;
+}
+#raid-boss {
+  width: min(160px, 46vw);
+  image-rendering: pixelated;
+  margin-bottom: 6px;
+}
+#raid-boss.won {
+  filter: grayscale(1) brightness(1.3) opacity(0.5);
+}
+.raid-say {
+  margin: 0;
+  max-width: 90%;
+  padding: 4px 10px;
+  font-weight: 900;
+  font-size: 13px;
+  background: var(--card);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+}
+.raid-name {
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  text-align: center;
+}
+.raid-hp {
+  height: 18px;
+}
+.raid-num,
+.raid-left,
+.raid-mine {
+  margin: 0;
+  text-align: center;
+  font-weight: 800;
+}
+.raid-num {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.raid-mine b {
+  color: var(--pen);
+  font-size: 18px;
+}
+.raid-top {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.raid-top li {
+  display: grid;
+  grid-template-columns: minmax(0, 7.5em) 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 14px;
+}
+.raid-top li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.raid-top li.me {
+  color: var(--pen);
+}
+.rbar {
+  height: 10px;
+  border: 2px solid var(--ink);
+  position: relative;
+  background: var(--paper);
+}
+.rbar em {
+  position: absolute;
+  inset: 0;
+  background: var(--gold);
+  transform-origin: left;
+}
+.raid-top li.me .rbar em {
+  background: var(--pen);
+}
+.raid-prize {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--gold-l);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.raid-prize canvas {
+  width: 48px;
+  image-rendering: pixelated;
+  flex: none;
+}
+.raid-prize div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-weight: 800;
+}
+
+/* дуэли: карточки героев одноклассников (призраки) */
+.gcards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+}
+.gcard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 6px 10px;
+  min-width: 0;
+  text-align: center;
+  background: linear-gradient(#e8f6ff, var(--card));
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.gcard canvas {
+  width: 96px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 4px rgba(110, 200, 255, 0.8));
+}
+.gcard b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gcard small {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+.gcard em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--ok);
+}
+.gcard .btn {
+  margin-top: 4px;
+}
+
+.arena-closed {
+  align-items: center;
+  text-align: center;
+}
+.arena-closed p {
+  margin: 0;
+}
+#arena-lock {
+  width: 56px;
+  image-rendering: pixelated;
+}
+
+/* бой: значок призрака на полоске атаки — когда он ответит; после ответа — попал или промахнулся */
+.ghost-mark {
+  position: absolute;
+  top: -7px;
+  width: 14px;
+  height: 22px;
+  margin-left: -7px;
+  background: #e8f8ff;
+  border: 2px solid var(--ink);
+  border-radius: 7px 7px 2px 2px;
+  box-shadow: 0 0 6px #7fd8ff;
+  pointer-events: none;
+}
+.ghost-mark::before,
+.ghost-mark::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  width: 3px;
+  height: 3px;
+  background: var(--ink);
+}
+.ghost-mark::before {
+  left: 2px;
+}
+.ghost-mark::after {
+  right: 2px;
+}
+.ghost-mark.hit {
+  background: #ffb3b3;
+  box-shadow: 0 0 8px var(--pen);
+}
+.ghost-mark.miss {
+  opacity: 0.35;
+}
+/* конец дуэли: призрак в окне итога */
+.duel-end canvas {
+  width: 88px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 4px rgba(110, 200, 255, 0.8));
+}
+.victory.duel-lost b {
+  color: var(--ink);
+}

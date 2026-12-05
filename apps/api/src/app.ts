@@ -3,6 +3,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type {
+  ArenaResponse,
   ChangePasswordRequest,
   CreateStudentRequest,
   HomeworkError,
@@ -34,6 +35,7 @@ import {
   type TokenPayload,
 } from "./auth.ts";
 import type { HomeworkRecord, Store, StudentRecord } from "./store/types.ts";
+import { arenaFor, isSocial, raidFor } from "./raid.ts";
 
 export interface AppConfig {
   store: Store;
@@ -179,6 +181,7 @@ function cleanSettings(v: unknown): TutorSettings | null {
     const topics = TOPIC_IDS.filter((id) => (s.topics as unknown[]).includes(id));
     if (topics.length) out.topics = topics;
   }
+  if (s.social === true) out.social = true;
   if (s.lim && typeof s.lim === "object") {
     out.lim = {};
     for (const k of LIM_KEYS) {
@@ -348,6 +351,8 @@ export function createApp(cfg: AppConfig) {
     if (b.settings !== undefined) {
       const s = cleanSettings(b.settings);
       if (!s) return bad(c, "bad settings");
+      // Арена включается своим переключателем: форма настроек без этого поля его не сбрасывает
+      if ((b.settings as TutorSettings).social === undefined && rec.settings?.social) s.social = true;
       rec.settings = s;
     }
     rec.updatedAt = now().toISOString();
@@ -496,7 +501,20 @@ export function createApp(cfg: AppConfig) {
 
   app.get("/me", async (c) => {
     const rec = await me(c);
-    return rec ? c.json(meResponse(rec)) : bad(c, "unauthorized", 401);
+    if (!rec) return bad(c, "unauthorized", 401);
+    // босс недели — только участнику Арены; список учеников читается лишь тогда (их ~10–30)
+    const raid = isSocial(rec) ? raidFor(await store.listStudents(), rec, now().getTime()) : undefined;
+    return c.json({ ...meResponse(rec), ...(raid ? { raid } : {}) });
+  });
+
+  // Арена: одноклассники-участники для дуэлей с призраками. Игра спрашивает только при открытии экрана
+  // «Арена» и помнит ответ 10 минут. Не участнику — 403: чужих имён и героев он не видит.
+  app.get("/me/arena", async (c) => {
+    const rec = await me(c);
+    if (!rec) return bad(c, "unauthorized", 401);
+    if (!isSocial(rec)) return bad(c, "arena is off", 403);
+    const res: ArenaResponse = { kids: arenaFor(await store.listStudents(), rec, now().getTime(), secret) };
+    return c.json(res);
   });
 
   // ученик вводит код из домашки; сам код ученику не отдаётся, только «закрыто/открыто»

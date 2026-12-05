@@ -2,6 +2,7 @@
 import "./styles/main.css";
 import "./styles/act2.css";
 import "./styles/act2-w45.css";
+import "./styles/arena.css";
 import "./lib/dom.js";
 import "./lib/date.js";
 import "./lib/text.js";
@@ -57,6 +58,7 @@ import "./ui/screens/awards.js";
 import "./ui/screens/trophies.js";
 import "./ui/screens/title.js";
 import "./ui/share.js";
+import "./ui/screens/arena.js";
 
 import { $ } from "./lib/dom.js";
 import { P, save } from "./state/profile.ts";

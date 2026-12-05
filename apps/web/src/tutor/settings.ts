@@ -7,6 +7,7 @@ import { parseEntry, splitEntries, type WordEntry } from "../topics/words/parse.
 import { DICT_TOPIC, TOPIC, TOPIC_IDS, TOPIC_NAME, checkHTML } from "../topics/index.ts";
 import { api, copyText, msg, plural, q, setLeaveGuard } from "./common.ts";
 import { homeworkStatus, mountHomework } from "./homework.ts";
+import { arenaSectHTML, mountArena } from "./arena.ts";
 
 const MODES: [string, string][] = [
   ["", "Как выберет ученик"],
@@ -256,6 +257,7 @@ export function renderSettingsTab(root: HTMLElement, s: Student, section: string
       <summary><b>Код домашки</b><span class="sv" id="sv-homework">${esc(homeworkStatus(s.homework, s))}</span></summary>
       <div class="sect-in" id="hw"></div>
     </details>
+    ${arenaSectHTML(s, isOpen("arena", section))}
     <details class="panel sect" data-sect="access"${isOpen("access", section) ? " open" : ""}>
       <summary><b>Вход и имя</b><span class="sv">код, имя</span></summary>
       <div class="sect-in">
@@ -359,6 +361,7 @@ export function renderSettingsTab(root: HTMLElement, s: Student, section: string
 
   keepOpen(root);
   mountHomework(q("#hw"), s, () => (q("#sv-homework").textContent = homeworkStatus(s.homework, s)));
+  mountArena(q("#arena-set"), s);
   bindAccess(s);
   q<HTMLFormElement>("#rename").onsubmit = async (ev) => {
     ev.preventDefault();

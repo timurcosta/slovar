@@ -22,6 +22,7 @@ export function drawSprite(cv, sp, pal, silhouette) {
   );
 }
 export const drawBoss = (cv, b, sil, blink, angry) => {
+  if (b.draw) return b.draw(cv, { sil, blink, angry }); // свой рисунок вместо спрайта (призрак героя в дуэли)
   let pal = PALS[b.pal];
   if (angry && BLINK[b.pal]) {
     pal = { ...pal };

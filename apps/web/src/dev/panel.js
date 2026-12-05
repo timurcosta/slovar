@@ -24,6 +24,7 @@ import { showTitle } from "../ui/screens/title.js";
 import { openPath } from "../ui/screens/path.js";
 import { ensurePath } from "../progress/path.js";
 import { monthKey } from "../progress/pathrules.ts";
+import { startDuel } from "../battle/duel.js";
 
 const TABS = [
   ["bosses", "Боссы"],
@@ -172,7 +173,8 @@ function screensTab(body) {
     <button class="btn small" id="dev-story">История</button>
     <button class="btn small" id="dev-home">Главная</button>
     <button class="btn small" id="dev-act2">Комикс Акта 2</button>
-    <button class="btn small" id="dev-act2end">Конец Акта 2</button></div>
+    <button class="btn small" id="dev-act2end">Конец Акта 2</button>
+    <button class="btn small" id="dev-duel">Дуэль с призраком</button></div>
     <div class="dev-list"><label>Путь героя, очки (30 на ступень): <input id="dev-path" type="number" min="0" max="900" step="30" value="${P.path?.pts ?? 0}"></label>
     <button class="btn small" id="dev-path-set">Задать и открыть Путь</button>
     <button class="btn small" id="dev-path-month">Прошлый месяц (автовыдача)</button></div>`;
@@ -196,6 +198,28 @@ function screensTab(body) {
     ensurePath().m = monthKey(d); // следующий ensurePath увидит новый месяц и выдаст незабранное
     save();
     home();
+  };
+  // выдуманный одноклассник (Арена): профиль после боя вернётся как был, как в песочнице
+  $("dev-duel").onclick = () => {
+    if (!backup) backup = { p: JSON.parse(JSON.stringify(P)), stats: JSON.parse(JSON.stringify(stats)) };
+    bar.hidden = false;
+    startDuel({
+      id: "dev-ghost",
+      name: "Саша",
+      lvl: 18,
+      acc: 0.85,
+      pet: 600,
+      equip: {
+        weapon: "lasersword",
+        armor: "cyber",
+        helmet: "knight",
+        back: "wings",
+        pet: "minidragon",
+        aura: "sparks",
+        costume: "school",
+      },
+      look: { hair: "h3", skin: "auto", eye: "auto", style: "classic" },
+    });
   };
 }
 

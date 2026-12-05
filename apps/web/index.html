@@ -246,6 +246,9 @@
             <button class="tile gold" id="btn-trophy" type="button">
               <span class="ico" data-ico="cup"></span><b>Трофеи</b><small id="trophy-sub"></small>
             </button>
+            <button class="tile" id="btn-arena" type="button">
+              <span class="ico" data-ico="arena"></span><b>Арена</b><small id="arena-sub"></small>
+            </button>
           </div>
           <button class="strip" id="home-qstrip" type="button"></button>
           <div id="today-home"></div>
@@ -467,6 +470,15 @@
         <div id="tr-medals" hidden></div>
         <div class="trophies" id="trophies"></div>
         <div class="row backbar"><button class="btn primary" id="btn-tr-back">Назад</button></div>
+      </section>
+      <!-- АРЕНА (ui/screens/arena.js): босс недели и дуэли с призраками одноклассников -->
+      <section class="screen" id="s-arena" hidden>
+        <div class="topbar">
+          <h1>Арена</h1>
+          <span class="coins" id="arena-coins"></span>
+        </div>
+        <div id="arena-body"></div>
+        <div class="row backbar"><button class="btn primary" id="btn-arena-back">Назад</button></div>
       </section>
     </main>
 

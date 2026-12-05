@@ -22,6 +22,12 @@ export interface TutorSettings {
    * Тренировка по каждой теме у ребёнка открыта всегда.
    */
   topics?: string[];
+  /**
+   * Арена: босс недели и дуэли с призраками героев одноклассников. Только участники (true) видят друг друга —
+   * имя, уровень, героя и меткость — и бьют общего босса недели. Нет поля — не участвует (ученики могут не знать
+   * друг друга). PATCH без этого поля его не меняет: старый кабинет не выключит Арену случайно.
+   */
+  social?: boolean;
 }
 /** Режим ответа, который задаёт репетитор; "" — решает ученик. */
 export type AnswerMode = "" | "pick" | "type" | "grow";
@@ -178,6 +184,8 @@ export interface MeResponse {
   profile: Profile | null;
   stats: WordStats | null;
   rev: number;
+  /** Босс недели (MeRaid) — только участнику Арены (TutorSettings.social). Нет поля — не участвует. */
+  raid?: MeRaid;
 }
 
 // POST /api/me/homework — ученик вводит код из домашки. 200 — верно (или вводить ничего не надо);
@@ -208,4 +216,63 @@ export type ProgressConflict = MeResponse;
 
 export interface ApiError {
   error: string;
+}
+
+// ---------- Арена: босс недели и дуэли с призраками (TutorSettings.social) ----------
+
+/** Неделя — ISO-неделя по Москве (UTC+3), ключ «2026-W49». */
+export type WeekKey = string;
+
+/** Строка таблицы босса недели: имя (как задал учитель) и верных ответов за неделю. */
+export interface RaidTop {
+  name: string;
+  hits: number;
+  /** Это сам ученик, который спрашивает. */
+  me?: boolean;
+}
+/** Итог прошлой недели: победили ли общими силами и сколько ударов было у этого ученика. */
+export interface RaidLastWeek {
+  wk: WeekKey;
+  won: boolean;
+  mine: number;
+}
+/**
+ * Босс недели в ответе /me. Жизни — RAID_PER_KID × участников, игравших за 14 дней до начала недели (или уже
+ * ударивших на этой), не меньше RAID_MIN. Удар — верный ответ в любом бою (Profile.raid).
+ */
+export interface MeRaid {
+  wk: WeekKey;
+  /** Номер недели по счёту: какой босс — решает игра (raidBoss в content/raid.js), у всех один и тот же. */
+  boss: number;
+  hp: number;
+  /** Ударов всего (у всех участников, как знает сервер). */
+  hits: number;
+  /** Ударов этого ученика, как знает сервер: игра прибавляет свои новые к hits − mine. */
+  mine: number;
+  /** Участники с ударами на этой неделе, по убыванию (не больше 10). */
+  top: RaidTop[];
+  /** Прошлая неделя; нет поля — тогда никто не бил. */
+  lastWeek?: RaidLastWeek;
+}
+
+/**
+ * Одноклассник для дуэли (GET /api/me/arena): только имя, уровень, герой и меткость. id — не id ученика,
+ * а его отпечаток (стабильный, по нему игра помнит победы над призраком).
+ */
+export interface ArenaKid {
+  id: string;
+  name: string;
+  lvl: number;
+  equip: Profile["equip"];
+  look?: Profile["look"];
+  /** Верных ответов с надетым питомцем (ступень роста — petStage в игре). */
+  pet?: number;
+  /** Верных ответов с Клинком Владыки Слова (Profile.wordblade): по ним игра рисует его ступень. */
+  blade?: number;
+  /** Меткость за 14 дней (по Profile.dlog, иначе по статистике слов), 0..1. */
+  acc: number;
+}
+// GET /api/me/arena → ArenaResponse; не участник Арены — 403.
+export interface ArenaResponse {
+  kids: ArenaKid[];
 }

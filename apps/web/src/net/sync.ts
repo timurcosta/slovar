@@ -17,6 +17,7 @@ import { saveSettings, settings } from "../state/settings.ts";
 import { setCustomRaw } from "../topics/words/pools.js";
 import { TASKS_KEY } from "../progress/tasks.ts";
 import { HOMEWORK_KEY, hwEntered, hwLocked } from "../progress/homework.ts";
+import { raidForget, raidFromServer } from "../progress/raid.ts";
 
 const K = { token: "sb_token", rev: "sb_rev", dirty: "sb_dirty", name: "sb_tutor_name", guest: "sb_guest" };
 // не чаще раза в 30 с: бесплатный уровень Yandex Cloud — 100 тыс. запросов к API Gateway в месяц
@@ -56,6 +57,7 @@ function forget() {
   LS.set(K.dirty, false);
   LS.set(TASKS_KEY, []);
   LS.set(HOMEWORK_KEY, null);
+  raidForget();
 }
 
 /** Берёт данные с сервера: прогресс, если он новее, и настройки репетитора. */
@@ -139,6 +141,7 @@ export async function pull(): Promise<void> {
     const me = await api<MeResponse>("GET", "/me");
     const newer = !!me.profile && me.rev > LS.get(K.rev, 0) && !LS.get(K.dirty, false);
     adopt(me, newer);
+    raidFromServer(me.raid); // босс недели (Арена) и награда за прошлую — после того, как профиль принят
     if (!newer && (LS.get(K.dirty, false) || (!me.profile && hasProgress()))) {
       LS.set(K.dirty, true);
       await push();
@@ -158,6 +161,7 @@ export async function join(code: string): Promise<string> {
   // на сервере уже есть прогресс побольше — продолжаем его, иначе отправляем свой
   const takeServer = !!me.profile && (me.profile.xp ?? 0) >= P.xp;
   adopt(me, takeServer);
+  raidFromServer(me.raid);
   if (!takeServer) {
     if (!P.name) {
       P.name = r.name;
@@ -214,6 +218,7 @@ export async function logout(): Promise<boolean> {
   LS.set(K.rev, 0);
   LS.set(TASKS_KEY, []);
   LS.set(HOMEWORK_KEY, null);
+  raidForget();
   setGuest(false);
   resetProfile();
   LS.set("sb2_profile", P);

@@ -264,5 +264,11 @@ export function migrateProfile(stored: Partial<Profile> | null, legacyHero?: { x
     applyRalinaGift(P, false);
     P.lepToast = 1;
   }
+  // Арена (декабрь 2026): удары по боссу недели и дуэли — необязательные поля, битые убираются
+  if (P.raid != null && !(isMap(P.raid) && typeof P.raid.wk === "string" && Number.isFinite(P.raid.hits)))
+    delete P.raid;
+  if (P.raid?.last && !(isMap(P.raid.last) && Number.isFinite(P.raid.last.hits))) delete P.raid.last;
+  if (P.duels != null && !(isMap(P.duels) && typeof P.duels.day === "string" && Number.isFinite(P.duels.n)))
+    delete P.duels;
   return P;
 }
