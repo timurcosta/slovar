@@ -141,6 +141,7 @@ function fire() {
     if (lv >= 2) vfx.pfx(critHit, [b.x + b.w * 0.45, b.y + b.h * 0.55], { anchor: [0, -25] });
     if (!G || !(G.hp > 0)) return;
     const dealt = ultDealt(G.hp, dmg);
+    if (!dealt) return pop("Добей словом!", "pet", "50%"); // пока летела, слово сбило боссу жизни до 1
     G.hp -= dealt;
     G.score += dealt;
     replay(bossCv, "hit");
