@@ -142,6 +142,8 @@ export function arenaFor(list: StudentRecord[], me: StudentRecord, nowMs: number
       const pet = p.petXp?.[p.equip.pet];
       if (pet) kid.pet = pet;
       if (p.wordblade) kid.blade = p.wordblade;
+      const wp = p.wpXp?.[p.equip.weapon];
+      if (wp) kid.wp = wp;
       return kid;
     })
     .sort((a, b) => b.lvl - a.lvl || a.name.localeCompare(b.name, "ru"));

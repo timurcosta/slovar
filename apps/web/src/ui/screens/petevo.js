@@ -75,7 +75,7 @@ function stageText(pet, lv) {
  */
 export function maybeEvolve() {
   if (!$("hatch") || $("s-home").hidden || !$("hatch").hidden) return;
-  if (["task-note", "login", "prefs"].some((id) => $(id) && !$(id).hidden)) return;
+  if (["task-note", "login", "prefs", "topics"].some((id) => $(id) && !$(id).hidden)) return;
   const pet = P.equip.pet,
     to = ITEM[pet]?.dmgPlus ? evolvePending(pet, P.petXp, P.petSeen) : 0;
   if (!to) return;

@@ -12,6 +12,7 @@ import { DEFAULT_EQUIP, ITEM } from "../content/items.js";
 import { petStage } from "../content/pets.js";
 import { shownDmg } from "../content/rules.ts";
 import { wordbladeStage } from "../content/worlditems.js";
+import { awakenStar } from "../progress/awaken.js";
 import { drawHero } from "../render/hero.js";
 import { bossPx } from "../render/sprite.js";
 import { P, save } from "../state/profile.ts";
@@ -43,6 +44,8 @@ export function ghostEq(k) {
     look: { hair: "auto", skin: "auto", eye: "auto", style: "classic", ...(k.look || {}) },
     petLv: petStage(k.pet || 0),
     bladeLv: wordbladeStage(k.blade || 0),
+    // звёзды оружия — одноклассника; явный 0, иначе рисовалка возьмёт звёзды самого игрока
+    wpStar: awakenStar(k.wp || 0),
   };
 }
 

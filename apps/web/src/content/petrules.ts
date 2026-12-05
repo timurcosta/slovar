@@ -17,7 +17,7 @@ export const ultFresh = (): UltState => ({ n: 0, ready: false, used: false });
 
 /** Есть ли у питомца ульта в этом бою: со ступени «взрослый», питомец бьёт сам, не в задании Ралины. */
 export const ultAllowed = (kind: string | undefined, lv: number, dmgPlus = 0): boolean =>
-  kind !== "task" && lv >= 1 && dmgPlus > 0;
+  kind !== "task" && kind !== "duel" && lv >= 1 && dmgPlus > 0;
 
 /** Урон ульты в мелких числах (на экране ×10): 5 × dmgPlus у взрослого, 10 × dmgPlus у легенды. */
 export const ultDmg = (dmgPlus = 0, lv = 0): number => (ULT_K[Math.min(2, Math.max(0, lv))] || 0) * dmgPlus;

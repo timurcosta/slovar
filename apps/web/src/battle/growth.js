@@ -20,7 +20,7 @@ const BARK_WORDS = 3;
 /** Начало боя с боссом: супер-лай сторожит первые слова. */
 export function growBossStart() {
   ultBossStart(); // ульта питомца заряжается заново (battle/petult.js)
-  G.bark = gear().bark && G.boss.ab.length ? BARK_WORDS - 1 : 0;
+  G.bark = gear().bark && G.boss.ab.length && !G.boss.duel ? BARK_WORDS - 1 : 0;
   if (G.bark) G.guard = true; // первое слово без подлянок, следующие — в barkNext
 }
 /** Следующее слово тоже под защитой лая (после верного ответа или ошибки). */

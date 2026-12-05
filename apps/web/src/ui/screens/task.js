@@ -65,7 +65,14 @@ function noteItem(t, fresh) {
 }
 /** Показать записку, если есть новое задание или пора напомнить (раз в день). Только на главной. */
 export function maybeNote() {
-  if ($("s-home").hidden || !$("task-note").hidden || !$("login").hidden || !$("prefs").hidden) return;
+  if (
+    $("s-home").hidden ||
+    !$("task-note").hidden ||
+    !$("login").hidden ||
+    !$("prefs").hidden ||
+    ($("topics") && !$("topics").hidden)
+  )
+    return;
   if (!hasNote()) return;
   const { fresh, remind } = takeNote();
   const name = P.name ? esc(P.name) + ", " : "";

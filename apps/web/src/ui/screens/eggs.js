@@ -70,7 +70,7 @@ let hatchTimer = 0;
 /** На главной: если яйцо готово и других окон нет — окно вылупления. */
 export function maybeHatch() {
   if (!$("hatch") || $("s-home").hidden || !$("hatch").hidden) return;
-  if (["task-note", "login", "prefs"].some((id) => $(id) && !$(id).hidden)) return;
+  if (["task-note", "login", "prefs", "topics"].some((id) => $(id) && !$(id).hidden)) return;
   const ready = eggsNow().find(({ e, n }) => n >= e.need);
   if (!ready) return maybeEvolve(); // яйца нет — может быть, питомец вырос, а превращения ещё не видели
   const { id, e } = ready,

@@ -1412,7 +1412,7 @@ function resolve(ok, timeout) {
         }, 600);
       }
     }
-    if (g.guard5 && !blocked && G.boss.ab.length) {
+    if (g.guard5 && !blocked && G.boss.ab.length && !G.boss.duel) {
       G.guardN = (G.guardN || 0) + 1;
       if (G.guardN % 5 === 0) {
         G.guard = true;

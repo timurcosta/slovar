@@ -91,6 +91,7 @@ describe("ульта", () => {
     expect(ultAllowed("campaign", 1, 2)).toBe(true);
     expect(ultAllowed("training", 2, 3)).toBe(true);
     expect(ultAllowed("task", 2, 3)).toBe(false);
+    expect(ultAllowed("duel", 2, 3)).toBe(false); // дуэль — честная гонка ответов, призрак не ждёт ульту
     expect(ultAllowed("campaign", 0, 3)).toBe(false);
     expect(ultAllowed("campaign", 2, 0)).toBe(false);
   });

@@ -269,6 +269,8 @@ export interface ArenaKid {
   pet?: number;
   /** Верных ответов с Клинком Владыки Слова (Profile.wordblade): по ним игра рисует его ступень. */
   blade?: number;
+  /** Верных ответов с надетым оружием (Profile.wpXp): по ним игра рисует звёзды пробуждения. */
+  wp?: number;
   /** Меткость за 14 дней (по Profile.dlog, иначе по статистике слов), 0..1. */
   acc: number;
 }
