@@ -42,6 +42,7 @@ import {
 import * as vfx from "./vfx.js";
 import { diffMul } from "./difficulty.js";
 import { growOnCorrect, growOnMiss } from "./growth.js";
+import { pathOnCorrect } from "../progress/path.js";
 import { gearOnCorrect, gearOnMiss, lianaSaves, mirageSaves, rageMul, reviveWith, wisdomTime } from "./gearfx.js";
 import { TASK_U, guardianGone, guardianLeaves, taskHit, taskMiss, taskNext } from "./task.js";
 import { WORLDS } from "../content/worlds/index.js";
@@ -1303,6 +1304,7 @@ function resolve(ok, timeout) {
       petHit = petAt + petHitDelay();
     if (!blocked) later(petAttack, petAt);
     growOnCorrect(petHit); // питомец растёт, яйца греются (battle/growth.js)
+    pathOnCorrect(!!G.type); // Путь героя: очко, «Пишу сам» — два (progress/path.js)
     later(() => {
       if (blocked) {
         // щит на боссе разлетается: видно, что удар не пропал, а сломал защиту

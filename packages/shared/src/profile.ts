@@ -33,6 +33,8 @@ export interface Totals {
   monkeys?: number;
   wakes?: number;
   gems?: number;
+  /** Путь героя пройден до 30-й ступени (раз в месяц). */
+  paths?: number;
 }
 
 export interface DailyQuest {
@@ -79,6 +81,13 @@ export interface TaskProgress {
   done?: string;
   /** Получена именная медаль. */
   medal?: number;
+}
+
+/** Путь героя (декабрь 2026): месяц «ГГГГ-ММ», очки (верный ответ 1, «Пишу сам» 2), забранные ступени. */
+export interface PathProgress {
+  m: string;
+  pts: number;
+  got: number[];
 }
 
 /** Вид боя в журнале: кампания, башня, работа над ошибками, новые слова, задание репетитора, тренировка темы. */
@@ -178,6 +187,8 @@ export interface Profile {
   rv: number;
   /** Версия формулы опыта. */
   xpv: number;
+  /** Путь героя на этот месяц (progress/pathrules.ts). У старых сохранений нет — миграция ставит пустой. */
+  path?: PathProgress;
 }
 
 /**

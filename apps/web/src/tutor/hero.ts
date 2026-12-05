@@ -29,14 +29,14 @@ export function heroInfo(p: Partial<Profile> | null | undefined): HeroInfo {
     const it = (
       ITEM as Record<
         string,
-        { name: string; price: number; gift?: boolean; egg?: boolean; trophy?: boolean } | undefined
+        { name: string; price: number; gift?: boolean; egg?: boolean; trophy?: boolean; path?: number } | undefined
       >
     )[id];
     // «Без брони» и подобные пустышки показываем прочерком; неизвестный id — тоже, без падения.
     if (!it || (id === def[slot] && /^no/.test(id))) return { slot: label, name: null, rarity: "", color: "" };
     // подарки Ралины и питомцы из яиц бесплатны, но «обычный» про них неправда
     if (it.egg) return { slot: label, name: it.name, rarity: "из яйца", color: "#2b9348" };
-    if (it.gift && !it.trophy) return { slot: label, name: it.name, rarity: "подарок", color: "#c98500" };
+    if (it.gift && !it.trophy && !it.path) return { slot: label, name: it.name, rarity: "подарок", color: "#c98500" };
     const [rarity, color] = rarityOf(it);
     return { slot: label, name: it.name, rarity: rarity.toLowerCase(), color };
   });

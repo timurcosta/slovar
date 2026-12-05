@@ -1,5 +1,6 @@
 // Гардероб: слоты, все предметы с ценами и бонусами, редкость, прокачка.
 import { ACT2_ITEMS } from "./worlditems.js";
+import { PATH_ITEMS } from "./pathitems.js";
 
 export const SLOTS = [
   ["weapon", "Оружие"],
@@ -626,6 +627,8 @@ export const ITEMS = [
   },
   // Акт 2: вещи миров, трофеи, Клинок Владыки Слова, ГИПЕР (content/worlditems.js)
   ...ACT2_ITEMS,
+  // Путь героя: вещь месяца за 30-ю ступень, в лавке не продаётся (content/pathitems.js)
+  ...PATH_ITEMS,
 ];
 export const ITEM = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 export const RARITY = (p) =>
@@ -642,9 +645,15 @@ export const RARITY = (p) =>
             : p >= 400
               ? ["РЕДКИЙ", "#2f55c8"]
               : ["ОБЫЧНЫЙ", "#5d6f93"];
-/** Редкость вещи для ярлыка: трофеи боссов миров и Акта 2 — свой ярлык, остальное — по цене. */
+/** Редкость вещи для ярлыка: трофеи боссов миров и Акта 2, вещи Пути героя — свой ярлык, остальное — по цене. */
 export const rarityOf = (i) =>
-  i.act2 ? ["ТРОФЕЙ АКТА 2", "#c98500"] : i.trophy ? ["ТРОФЕЙ", "#c98500"] : RARITY(i.price);
+  i.path
+    ? ["ПУТЬ", "#d62839"]
+    : i.act2
+      ? ["ТРОФЕЙ АКТА 2", "#c98500"]
+      : i.trophy
+        ? ["ТРОФЕЙ", "#c98500"]
+        : RARITY(i.price);
 export const UPGRADES = [
   { id: "str", name: "Сила", d: "+10 к урону за уровень", max: 99, base: 100, k: 1.28 },
   { id: "hp", name: "Живучесть", d: "+1 сердце за уровень", max: 10, base: 200, k: 1.6 },

@@ -123,6 +123,7 @@ export function freshProfile(): Profile {
     petXp: {},
     eggs: {},
     wordblade: 0,
+    path: { m: "", pts: 0, got: [] },
   };
 }
 
@@ -169,6 +170,15 @@ export function applyRalinaGift(p: Profile, wear: boolean): void {
   p.owned.tatarc = 1;
   if (wear || p.equip.helmet === "nohelmet" || p.equip.helmet === "band") p.equip.helmet = "tubeteika";
   if (wear || p.equip.costume === "school") p.equip.costume = "tatarc";
+}
+
+/** Путь героя из сохранения: битый — пустой, очки целые, ступени 1…30 без повторов. */
+function normPath(v: unknown): NonNullable<Profile["path"]> {
+  const o = v as Partial<NonNullable<Profile["path"]>> | null;
+  if (!o || typeof o !== "object" || Array.isArray(o) || typeof o.m !== "string") return { m: "", pts: 0, got: [] };
+  const pts = typeof o.pts === "number" && o.pts > 0 ? Math.floor(o.pts) : 0;
+  const got = Array.isArray(o.got) ? o.got.filter((n) => Number.isInteger(n) && n >= 1 && n <= 30) : [];
+  return { m: o.m, pts, got: [...new Set(got)].sort((a, b) => a - b) };
 }
 
 /**
@@ -238,6 +248,9 @@ export function migrateProfile(stored: Partial<Profile> | null, legacyHero?: { x
   grantEggs(P);
   // трофеи боссов миров тем, кто победил их раньше, чем трофей появился в игре
   grantPrizes(P);
+
+  // Путь героя (декабрь 2026): у старых сохранений его нет, битый заменяется пустым; месяц ставит игра
+  P.path = normPath(P.path);
 
   // котик Оскар заменён обычным котом, разница возвращается монетами
   if (P.owned && P.owned.oscar) {

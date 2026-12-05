@@ -229,6 +229,10 @@
             </div>
           </div>
           <div class="tiles">
+            <button class="tile gold" id="btn-path" type="button">
+              <span class="ico" data-ico="path"></span><b>Путь</b><small id="path-sub"></small
+              ><em class="tbadge" id="path-badge" hidden>!</em>
+            </button>
             <button class="tile" id="btn-tower" type="button">
               <span class="ico" data-ico="tower"></span><b>Башня</b><small id="tower-sub"></small>
             </button>
@@ -426,6 +430,22 @@
         <div class="row backbar"><button class="btn primary" id="btn-aw-back">Назад</button></div>
       </section>
 
+      <section class="screen" id="s-path" hidden>
+        <div class="topbar">
+          <h1>Путь героя</h1>
+          <span class="coins" id="path-coins"></span>
+        </div>
+        <div class="path-top">
+          <div class="path-hero" id="path-aura"><canvas id="path-hero" aria-label="Герой в вещи месяца"></canvas></div>
+          <div class="path-info" id="path-info"></div>
+        </div>
+        <div class="path-prog" id="path-prog"></div>
+        <ol class="path-road" id="path-road" aria-label="Ступени пути"></ol>
+        <div class="row backbar"><button class="btn primary" id="btn-path-back">Назад</button></div>
+        <div class="path-pop" id="path-pop" hidden role="dialog" aria-modal="true" aria-label="Награда ступени">
+          <div class="path-pop-in" id="path-pop-in"></div>
+        </div>
+      </section>
       <section class="screen" id="s-task" hidden>
         <div class="topbar">
           <h1>Задание от Ралины</h1>

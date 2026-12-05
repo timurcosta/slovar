@@ -5,6 +5,8 @@ import { AURA_COL, AURA_GLOWC, EPIC_AURA } from "../content/auras.js";
 import { COSTUMES, COSTUME_KEY } from "../content/costumes.js";
 import { setBonus } from "../content/sets.js";
 import { shadeHex } from "./color.js";
+import { PATH_GLOWC } from "../content/pathitems.js";
+import { pathBack, pathHelmet, pathOver } from "./pathgear.js";
 // Внешность игрока по умолчанию задаёт игра (setLookSource в ui/herolook.js): render не читает профиль сам,
 // поэтому героя может нарисовать и кабинет, передав look в eq.
 const BASE_LOOK = { hair: "auto", skin: "auto", eye: "auto", style: "classic" };
@@ -193,6 +195,7 @@ export function drawHero(cv, eq, wrap, fr = 0) {
       if ((fr + i * 2) % 6 < 3) M(ox + a, oy + b, 1, 1, cosmo ? ["#ffffff", "#45d1e6", "#fff3a0"][i % 3] : "#ffd23f");
     });
   }
+  pathBack(eq, { R, M, P, ox, oy, fr }); // Путь героя: плащи, крылья, солнце за головой (render/pathgear.js)
   x.translate(0, -flap);
   // ковёр-самолёт: под ногами, бахрома, по ковру бежит волна; ховерборд Неон-райдера — так же
   if (eq.back === "carpet") {
@@ -1057,6 +1060,7 @@ export function drawHero(cv, eq, wrap, fr = 0) {
       P(ox + 12, oy - 2, "#7a4fd6");
       P(ox + 9, oy - 3, "#ff3b3b");
     }
+    pathHelmet(eq, { R, M, P, ox, oy, fr }); // шлемы Пути героя
   });
   if (eq.helmet === "tubeteika") {
     // Kazan tubeteika: a low velvet cylinder on the crown — flat top with a sheen,
@@ -1461,6 +1465,7 @@ export function drawHero(cv, eq, wrap, fr = 0) {
       P(sx, sy, ["#ffffff", "#ffd23f", "#45d1e6"][i % 3]);
       if (i % 2 === 0) P(sx, sy - 1, "#fff3a0");
     }
+  pathOver(eq, { R, M, P, ox, oy, fr }); // Путь героя: сияние, лучи, листья, ауры — без контура
   // золотой набор целиком: по герою пробегают золотые искорки
   if (setBonus(eq).shine)
     [
@@ -1616,7 +1621,7 @@ export function drawHero(cv, eq, wrap, fr = 0) {
     }
   }
   if (wrap) {
-    const gc = AURA_GLOWC[eq.aura];
+    const gc = AURA_GLOWC[eq.aura] || PATH_GLOWC[eq.aura];
     wrap.style.filter = "";
     wrap.classList.toggle("pulse", !!gc);
     if (gc) wrap.style.setProperty("--glow", gc);

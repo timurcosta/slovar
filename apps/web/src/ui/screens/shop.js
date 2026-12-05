@@ -31,6 +31,7 @@ import { sfx } from "../../audio/sfx.js";
 import { toast } from "../toast.js";
 import { show } from "../screens.js";
 import { perkChips } from "./home.js";
+import { pathMonthIn } from "./path.js";
 import "./shop-act2.css";
 
 export let shopTab = "weapon",
@@ -109,6 +110,7 @@ function keeperOnItem(i) {
   const L = MERCHANT_LINES;
   if (P.owned[i.id]) return keeperSay(setLine(i) || line(L.owned));
   if (i.egg) return keeperSay((i.id in (P.eggs || {}) ? L.eggWarm : L.egg).replace("{boss}", EGG_OF[i.id]?.boss || ""));
+  if (i.path) return keeperSay(L.pathItem.replace("{key}", pathMonthIn(i)));
   if (i.trophy) return keeperSay(L.trophy.replace("{key}", i.opens));
   if (i.gift) return keeperSay(L.gift);
   // вещи Акта 2: свои шутки Котофея, закрытые — чем открываются
@@ -295,7 +297,7 @@ function card(i, lvl) {
     on = P.equip[i.slot] === i.id;
   const floorLock = !own && itemLocked(i),
     lvlLock = !own && i.lvl > lvl,
-    locked = floorLock || lvlLock;
+    locked = floorLock || lvlLock || (!own && !!i.path); // вещь Пути героя — только за 30-ю ступень в свой месяц
   const [rn, rc] = rarityOf(i);
   let act;
   if (on) act = `<button class="btn small" disabled>Надето</button>`;
@@ -305,6 +307,7 @@ function card(i, lvl) {
       i.id in (P.eggs || {})
         ? `<button class="btn small" disabled>В яйце: ${Math.min(P.eggs[i.id], EGG_OF[i.id].need)} из ${EGG_OF[i.id].need} ответов</button>`
         : `<button class="btn small" disabled>Яйцо за победу над: ${esc(EGG_OF[i.id]?.boss || "")}</button>`;
+  else if (i.path) act = `<button class="btn small" disabled>${esc(pathMonthIn(i))}</button>`;
   else if (i.trophy) act = `<button class="btn small" disabled>${esc(lockText(i))}</button>`;
   else if (i.gift) act = `<button class="btn small" disabled>Подарок за победу над Ралиной</button>`;
   else if (floorLock) act = `<button class="btn small" disabled>${esc(lockText(i))}</button>`;
@@ -313,17 +316,19 @@ function card(i, lvl) {
     act = `<button class="btn small ${P.coins >= i.price ? "gold" : ""}" data-buy="${i.id}" ${P.coins >= i.price ? "" : "disabled"}>Купить · ${i.price}</button>`;
   const tier = i.hyper
     ? " hyper"
-    : i.trophy
-      ? " leg"
-      : i.price >= 40000
-        ? " ultra"
-        : i.price >= 15000
-          ? " myth"
-          : i.price >= 5000
-            ? " leg"
-            : "";
+    : i.path
+      ? " myth"
+      : i.trophy
+        ? " leg"
+        : i.price >= 40000
+          ? " ultra"
+          : i.price >= 15000
+            ? " myth"
+            : i.price >= 5000
+              ? " leg"
+              : "";
   const badge =
-    i.price || (i.trophy && !i.egg)
+    i.price || i.path || (i.trophy && !i.egg)
       ? `<span class="rar" style="color:${rc}">${rn}</span>`
       : i.egg
         ? `<span class="rar" style="color:#2b9348">ИЗ ЯЙЦА</span>`
