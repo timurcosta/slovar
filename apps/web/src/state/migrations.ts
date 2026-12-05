@@ -5,6 +5,7 @@ import { BOSSES, worldOf } from "../content/bosses.js";
 import { prizesOf } from "../content/worlditems.js";
 import { DEFAULT_EQUIP, ITEM, ITEMS } from "../content/items.js";
 import { PET_EGGS } from "../content/pets.js";
+import { cleanPetNames, seenStages } from "../content/petrules.ts";
 import type { Equip, Profile, Slot } from "./types.ts";
 
 interface ItemInfo {
@@ -125,6 +126,8 @@ export function freshProfile(): Profile {
     wordblade: 0,
     path: { m: "", pts: 0, got: [] },
     wpXp: {},
+    petSeen: {},
+    petNames: {},
   };
 }
 
@@ -252,6 +255,10 @@ export function migrateProfile(stored: Partial<Profile> | null, legacyHero?: { x
 
   // Путь героя (декабрь 2026): у старых сохранений его нет, битый заменяется пустым; месяц ставит игра
   P.path = normPath(P.path);
+  // эволюция питомцев (декабрь 2026): кто вырос раньше, сцену превращения задним числом не видит — новый облик
+  // и так на главной, а несколько окон подряд закрыли бы игру. Имена — только допустимые
+  if (!isMap(st.petSeen)) P.petSeen = seenStages(P.petXp);
+  P.petNames = cleanPetNames(P.petNames);
 
   // котик Оскар заменён обычным котом, разница возвращается монетами
   if (P.owned && P.owned.oscar) {

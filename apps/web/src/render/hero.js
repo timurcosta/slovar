@@ -1,6 +1,7 @@
 // drawHero(): попиксельная отрисовка героя со всей экипировкой. Размеры холста — в CLAUDE.md.
 import { LOOK_EYE, LOOK_FULLHELM, LOOK_HAIR, LOOK_MASKED, LOOK_NOSKIN, LOOK_SKIN } from "../content/look.js";
-import { PET_CAP, PET_PAL, PET_SPR, PET_SPR2 } from "../content/pets.js";
+import { PET_SPR } from "../content/pets.js";
+import { petCap, petPixels } from "../content/petforms.js";
 import { AURA_COL, AURA_GLOWC, EPIC_AURA } from "../content/auras.js";
 import { COSTUMES, COSTUME_KEY } from "../content/costumes.js";
 import { setBonus } from "../content/sets.js";
@@ -16,7 +17,10 @@ export const setLookSource = (fn) => (lookSource = fn);
 // Ступень роста питомца (0 малыш, 1 взрослый, 2 легенда) так же: игра задаёт источник, кабинет передаёт eq.petLv.
 let petLvSource = () => 0;
 export const setPetLvSource = (fn) => (petLvSource = fn);
-const petLv = (eq) => eq.petLv ?? petLvSource(eq.pet) ?? 0;
+// Пока в бою идёт сцена превращения, питомец рисуется прежним (battle/petult.js): holdPetLv(pet, ступень), снять — null.
+const petHold = {};
+export const holdPetLv = (pet, lv) => (lv == null ? delete petHold[pet] : (petHold[pet] = lv));
+const petLv = (eq) => eq.petLv ?? petHold[eq.pet] ?? petLvSource(eq.pet) ?? 0;
 // Ступень роста Клинка Владыки Слова (0…5): так же — игра задаёт источник, кабинет может передать eq.bladeLv.
 let bladeSource = () => 0;
 export const setBladeSource = (fn) => (bladeSource = fn);
@@ -1762,43 +1766,23 @@ export function drawHero(cv, eq, wrap, fr = 0) {
   }
 }
 
-/** Питомец в координатах героя (x от -10, стоит на нижней линии H). Общая часть drawHero и drawPet. */
+/**
+ * Питомец в координатах героя (x от -10, стоит на нижней линии H). Общая часть drawHero и drawPet. Облик по ступени
+ * роста (малыш, взрослый, легенда) — petPixels в content/petforms.js.
+ */
 function paintPet(R, P, eq, fr, H) {
   if (!PET_SPR[eq.pet]) return;
-  const frames = [PET_SPR[eq.pet], PET_SPR2[eq.pet] || PET_SPR[eq.pet]];
-  const spr = frames[Math.floor(fr / 3) % 2],
-    hop = fr % 10 === 5 ? 1 : 0;
-  const rows = spr
-      .trim()
-      .split("\n")
-      .map((r) => r.trim()),
-    pal = PET_PAL[eq.pet];
-  const fly = eq.pet === "drone" ? 6 + (Math.floor(fr / 4) % 2) : 0; // the drone hovers
-  const by = H - rows.length - hop - fly;
-  rows.forEach((r, yy) =>
-    [...r].forEach((ch, xx) => {
-      if (pal[ch]) P(xx - 10, by + yy, pal[ch]);
-    }),
-  );
   const lv = petLv(eq),
-    head = PET_CAP[eq.pet] && PET_CAP[eq.pet][Math.floor(fr / 3) % 2];
-  // питомец-легенда носит золотую корону
-  if (lv >= 2 && head) {
+    f = Math.floor(fr / 3) % 2,
+    { px } = petPixels(eq.pet, lv, f),
+    hop = fr % 10 === 5 ? 1 : 0;
+  const fly = eq.pet === "drone" ? 6 + (Math.floor(fr / 4) % 2) : 0; // the drone hovers
+  const by = H - hop - fly; // нижняя строка питомца — y = -1
+  px.forEach(([xx, yy, c]) => P(xx - 10, by + yy, c));
+  // matching tubeteika for the pet, only while the hero wears one (у легенды свой убор — без шапки)
+  const head = lv < 2 && eq.helmet === "tubeteika" && petCap(eq.pet, lv, f);
+  if (head) {
     const [cx0, cy0, w] = head,
-      X = cx0 - 10,
-      Y = by + cy0,
-      mid = X + Math.floor((w - 1) / 2);
-    R(X, Y - 1, w, 1, "#ffd23f");
-    P(mid, Y - 1, "#e0304a");
-    P(X, Y - 2, "#ffd23f");
-    P(X + w - 1, Y - 2, "#ffd23f");
-    P(mid + (w > 4 ? 1 : 0), Y - 2, "#fff3a0");
-    return { rows, by, lv };
-  }
-  // matching tubeteika for the pet, only while the hero wears one
-  const cap = eq.helmet === "tubeteika" && head;
-  if (cap) {
-    const [cx0, cy0, w] = cap,
       X = cx0 - 10,
       Y = by + cy0;
     // a tiny velvet cylinder like the hero's: light flat top, green side with a gold dot, gold band
@@ -1811,7 +1795,7 @@ function paintPet(R, P, eq, fr, H) {
     R(X, Y, w, 1, "#ffd23f");
     P(X + w - 1, Y, "#c99a12");
   }
-  return { rows, by, lv };
+  return { px, by, lv };
 }
 /**
  * Сияние выросшего питомца поверх контура: кольцо в 2 пикселях от спрайта, только на пустом месте холста.
@@ -1821,8 +1805,7 @@ function paintPet(R, P, eq, fr, H) {
 function petGlow(x, CW, CH, pet, fr, TOP) {
   if (!pet || !pet.lv) return;
   x.setTransform(1, 0, 0, 1, 0, 0);
-  const on = new Set();
-  pet.rows.forEach((r, yy) => [...r].forEach((ch, xx) => ch !== "." && on.add(`${1 + xx},${TOP + pet.by + yy}`)));
+  const on = new Set(pet.px.map(([xx, yy]) => `${1 + xx},${TOP + pet.by + yy}`));
   const d = x.getImageData(0, 0, CW, CH).data,
     empty = (i, j) => i >= 0 && j >= 0 && i < CW && j < CH && d[(j * CW + i) * 4 + 3] === 0;
   const near = (i, j, r) => {
@@ -1933,48 +1916,29 @@ function outlineAll(x, CW, CH) {
     for (let i = 0; i < CW; i++)
       if (!has(i, j) && (has(i - 1, j) || has(i + 1, j) || has(i, j - 1) || has(i, j + 1))) x.fillRect(i, j, 1, 1);
 }
-const petRows = (pet) =>
-  PET_SPR[pet]
-    .trim()
-    .split("\n")
-    .map((r) => r.trim());
-const petCanvasW = (pet) => {
-  const w = (s) =>
-    s
-      ? Math.max(
-          ...s
-            .trim()
-            .split("\n")
-            .map((r) => r.trim().length),
-        )
-      : 0;
-  return Math.max(14, w(PET_SPR[pet]) + 2, w(PET_SPR2[pet]) + 2);
-};
+/** Ширина холста drawPet: по облику ступени (оба кадра) + 1 px под контур с каждой стороны. */
+const petCanvasW = (pet, lv) => Math.max(14, petPixels(pet, lv, 0).w + 2, petPixels(pet, lv, 1).w + 2);
 /** Где у питомца пасть (ствол, нос) в долях холста drawPet: самая правая точка верхней половины
- *  спрайта без первых двух строк (уши, рожки, пропеллеры). Оттуда летят огонь, лазер, снаряд. */
+ *  облика без первых двух строк (уши, рожки, пропеллеры). Оттуда летят огонь, лазер, снаряд. */
 export function petMouth(pet) {
   if (!PET_SPR[pet]) return { x: 0.8, y: 0.8 };
-  const rows = petRows(pet),
-    fly = pet === "drone" ? 6 : 0;
+  const lv = petLv({ pet }),
+    { px, top } = petPixels(pet, lv, 0),
+    fly = pet === "drone" ? 6 : 0,
+    bottom = top + Math.max(3, Math.ceil(-top / 2));
   let mx = -1,
-    my = 0;
-  for (let y = 2; y < Math.max(3, Math.ceil(rows.length / 2)); y++)
-    for (let x = rows[y].length - 1; x > mx; x--)
-      if (rows[y][x] !== ".") {
-        mx = x;
-        my = y;
-        break;
-      }
+    my = top;
+  for (const [x, y] of px) if (y >= top + 2 && y < bottom && (x > mx || (x === mx && y < my))) [mx, my] = [x, y];
   const H = 27,
     TOP = 4;
-  return { x: (1 + mx + 0.5) / petCanvasW(pet), y: (TOP + H - rows.length - fly + my + 0.5) / (H + 1 + TOP) };
+  return { x: (1 + mx + 0.5) / petCanvasW(pet, lv), y: (TOP + H - fly + my + 0.5) / (H + 1 + TOP) };
 }
 /** Питомец отдельно от героя (в бою он действует сам): тот же масштаб пикселя, та же нижняя линия и
  *  то же место, что в холсте героя (левый край холстов совпадает). Ширина — по питомцу + 1 px под контур. */
 export function drawPet(cv, eq, fr = 0) {
   const H = 27,
     TOP = 4,
-    CW = petCanvasW(eq.pet),
+    CW = petCanvasW(eq.pet, petLv(eq)),
     CH = H + 1 + TOP;
   cv.width = CW;
   cv.height = CH;

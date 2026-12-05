@@ -1,6 +1,8 @@
 // Блок «Герой» в обзоре ученика: что надето и чем гордится. Без DOM, чтобы проверять тестом.
 import type { Profile } from "@repetitor/shared";
 import { DEFAULT_EQUIP, ITEM, SLOTS, rarityOf } from "../content/items.js";
+import { petStage } from "../content/pets.js";
+import { stageName } from "../content/petforms.js";
 
 export interface HeroRow {
   slot: string;
@@ -34,11 +36,15 @@ export function heroInfo(p: Partial<Profile> | null | undefined): HeroInfo {
     )[id];
     // «Без брони» и подобные пустышки показываем прочерком; неизвестный id — тоже, без падения.
     if (!it || (id === def[slot] && /^no/.test(id))) return { slot: label, name: null, rarity: "", color: "" };
+    // питомец: выросший — с именем ступени, и как его назвал ученик («Котик Оскар · Боевой кот «Барсик»»)
+    const lv = slot === "pet" ? petStage(p?.petXp?.[id]) : 0,
+      own = slot === "pet" ? p?.petNames?.[id] : "",
+      name = it.name + (lv ? ` · ${stageName(id, lv)}` : "") + (own ? ` «${own}»` : "");
     // подарки Ралины и питомцы из яиц бесплатны, но «обычный» про них неправда
-    if (it.egg) return { slot: label, name: it.name, rarity: "из яйца", color: "#2b9348" };
-    if (it.gift && !it.trophy && !it.path) return { slot: label, name: it.name, rarity: "подарок", color: "#c98500" };
+    if (it.egg) return { slot: label, name, rarity: "из яйца", color: "#2b9348" };
+    if (it.gift && !it.trophy && !it.path) return { slot: label, name, rarity: "подарок", color: "#c98500" };
     const [rarity, color] = rarityOf(it);
-    return { slot: label, name: it.name, rarity: rarity.toLowerCase(), color };
+    return { slot: label, name, rarity: rarity.toLowerCase(), color };
   });
   const medals = Object.values(p?.tasks ?? {})
     .filter((t) => t?.medal)

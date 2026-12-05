@@ -1,22 +1,25 @@
-// Развитие в бою: питомец растёт от верных ответов, яйца греются, Кактусёнок колется, супер-лай кибер-набора.
+// Развитие в бою: питомец растёт от верных ответов (превращение и ульта — battle/petult.js), яйца греются,
+// Кактусёнок колется, супер-лай кибер-набора.
 // Здесь только то, что видно в бою; вылупление и рост на главной — ui/screens/eggs.js.
 import { replay } from "../lib/dom.js";
 import { ITEM } from "../content/items.js";
-import { EGG_OF, PET_STAGES, petStage } from "../content/pets.js";
+import { EGG_OF, petStage } from "../content/pets.js";
 import { shownDmg } from "../content/rules.ts";
 import { P } from "../state/profile.ts";
 import { gear } from "../progress/gear.js";
 import { sfx } from "../audio/sfx.js";
-import { bossCv, drawFighters, renderHUD } from "./hud.js";
+import { bossCv, renderHUD } from "./hud.js";
 import { petPrick, pop } from "./effects.js";
 import { G } from "./run.js";
 import { later } from "./round.js";
+import { evolveInBattle, ultBossStart, ultOnCorrect } from "./petult.js";
 
 /** Сколько слов в начале боя робо-питомец отгоняет подлянки лаем (кибер-набор из 4 вещей). */
 const BARK_WORDS = 3;
 
 /** Начало боя с боссом: супер-лай сторожит первые слова. */
 export function growBossStart() {
+  ultBossStart(); // ульта питомца заряжается заново (battle/petult.js)
   G.bark = gear().bark && G.boss.ab.length ? BARK_WORDS - 1 : 0;
   if (G.bark) G.guard = true; // первое слово без подлянок, следующие — в barkNext
 }
@@ -28,21 +31,21 @@ function barkNext(at) {
   later(() => pop("Гав! Без подлянок!", "pet", "14%"), at);
 }
 
-/** Верный ответ: опыт питомцу, тепло яйцам, лай. at — когда питомец ударил (мс от ответа). */
+/**
+ * Верный ответ: опыт питомцу, тепло яйцам, лай, заряд ульты. at — когда питомец ударил (мс от ответа).
+ * Возвращает, когда кончится сцена превращения питомца (мс от ответа; 0 — сцены нет): следующее слово — после неё.
+ */
 export function growOnCorrect(at) {
   const pet = P.equip.pet;
+  let end = 0;
   if (ITEM[pet]?.dmgPlus) {
     P.petXp = P.petXp || {};
     const was = petStage(P.petXp[pet]);
     P.petXp[pet] = (P.petXp[pet] || 0) + 1;
     const now = petStage(P.petXp[pet]);
-    if (now > was)
-      later(() => {
-        pop(`Вырос! ${PET_STAGES[now].name}`, "crit", "22%");
-        sfx.level();
-        drawFighters();
-      }, at + 450);
+    if (now > was) end = evolveInBattle(pet, was, now, at); // сцена превращения (battle/petult.js)
   }
+  ultOnCorrect(end || at);
   P.eggs = P.eggs || {};
   for (const id of Object.keys(P.eggs)) {
     const e = EGG_OF[id],
@@ -55,6 +58,7 @@ export function growOnCorrect(at) {
     else if (third(P.eggs[id]) > third(was)) later(() => pop("Яйцо шевелится!", "heal", "22%"), at + 1000);
   }
   barkNext(at + 250);
+  return end;
 }
 
 /** Ошибка: outcome — чем кончился удар босса (hit, block, dodge), hitAt — когда он долетел. */

@@ -1,5 +1,5 @@
 // Предпросмотр строкового спрайта в PNG без сборки и браузера.
-// node preview-sprite.mjs <spr> [палитра] [--blink] [--angry] [--scale=8]   |   pet:<ключ>
+// node preview-sprite.mjs <spr> [палитра] [--blink] [--angry] [--scale=8]   |   pet:<ключ>[:ступень 0–2]
 import { deflateSync } from "node:zlib";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -10,6 +10,16 @@ const root = join(here, "..", "..", "..", "..");
 const { SPR, PALS, BLINK } = await import(join(root, "apps/web/src/content/sprites.js"));
 const { PET_SPR, PET_SPR2, PET_PAL } = await import(join(root, "apps/web/src/content/pets.js"));
 const { merchantScene, MERCHANT_PAL } = await import(join(root, "apps/web/src/content/merchant.js"));
+const { petPixels } = await import(join(root, "apps/web/src/content/petforms.js"));
+/** Облик питомца на ступени lv (content/petforms.js) → строковый спрайт и палитра для предпросмотра. */
+function petStage(k, lv, f) {
+  const { px, top, w } = petPixels(k, lv, f),
+    cols = [...new Set(px.map((p) => p[2]))],
+    key = (c) => String.fromCharCode(65 + cols.indexOf(c)),
+    rows = Array.from({ length: -top }, () => Array(w).fill("."));
+  px.forEach(([x, y, c]) => (rows[y - top][x] = key(c)));
+  return [rows.map((r) => r.join("")).join("\n"), Object.fromEntries(cols.map((c) => [key(c), c]))];
+}
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const flags = process.argv.slice(2).filter((a) => a.startsWith("--"));
@@ -37,10 +47,11 @@ if (name === "merchant") {
     [merchantScene(1, "happy"), MERCHANT_PAL],
   );
 } else if (name.startsWith("pet:")) {
-  const k = name.slice(4);
+  const [k, lv] = name.slice(4).split(":");
   if (!PET_SPR[k]) throw new Error("нет питомца " + k);
-  frames.push([PET_SPR[k], PET_PAL[k]], [PET_SPR2[k] || PET_SPR[k], PET_PAL[k]]);
-  name = "pet-" + k;
+  if (lv) frames.push(petStage(k, +lv, 0), petStage(k, +lv, 1));
+  else frames.push([PET_SPR[k], PET_PAL[k]], [PET_SPR2[k] || PET_SPR[k], PET_PAL[k]]);
+  name = "pet-" + k + (lv ? "-" + lv : "");
 } else {
   const palKey = args[1] || name;
   if (!SPR[name]) throw new Error("нет спрайта " + name);

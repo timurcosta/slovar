@@ -1,0 +1,148 @@
+/* Питомец в бою: заряженная ульта, сцена превращения, крупные надписи (battle/petult.js) */
+#pet-cv.ult-ready {
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: ultReady 0.9s ease-in-out infinite;
+}
+@keyframes ultReady {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 2px #fff6b0) drop-shadow(0 0 5px #ffd23f);
+  }
+  50% {
+    filter: brightness(1.35) drop-shadow(0 0 3px #ffffff) drop-shadow(0 0 10px #ffd23f);
+  }
+}
+.ult-tag {
+  position: absolute;
+  z-index: 4;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border: 2px solid var(--ink);
+  background: var(--gold-l, #fff3a0);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: ultTag 0.9s ease-in-out infinite;
+}
+.ult-tag::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top-color: var(--ink);
+  border-bottom: 0;
+}
+@keyframes ultTag {
+  50% {
+    transform: translate(-50%, -3px);
+  }
+}
+#pet-cv.evolving {
+  animation: petEvolving 0.75s ease-in forwards;
+}
+@keyframes petEvolving {
+  0% {
+    filter: brightness(1);
+  }
+  30% {
+    filter: brightness(2) drop-shadow(0 0 4px #ffffff);
+    translate: -1px 0;
+  }
+  50% {
+    translate: 1px 0;
+  }
+  70% {
+    translate: -1px 0;
+  }
+  100% {
+    filter: brightness(6) drop-shadow(0 0 10px #ffffff);
+    translate: 0 0;
+  }
+}
+#pet-cv.evolved {
+  animation: petEvolved 0.9s ease-out;
+}
+@keyframes petEvolved {
+  0% {
+    filter: brightness(4) drop-shadow(0 0 10px #ffffff);
+    scale: 1.25;
+  }
+  60% {
+    scale: 0.96;
+  }
+  100% {
+    filter: none;
+    scale: 1;
+  }
+}
+#pet-cv.evolving,
+#pet-cv.evolved {
+  transform-origin: 50% 100%;
+}
+.evo-banner {
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  z-index: 6;
+  width: max-content;
+  max-width: 94%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border: 3px solid var(--ink);
+  background: var(--card, #fff);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  text-align: center;
+  white-space: normal;
+  pointer-events: none;
+  animation: evoIn 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.evo-banner.big {
+  font-size: 20px;
+  background: var(--gold-l, #fff3a0);
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 18px #ffd23f;
+}
+.evo-banner.ult {
+  top: 2%;
+  font-size: 13px;
+  background: #1d2f5c;
+  color: #fff3a0;
+}
+@keyframes evoIn {
+  from {
+    transform: translateX(-50%) scale(0.4);
+    opacity: 0;
+  }
+}
+.evo-banner.note {
+  top: 3%;
+  font-size: 12px;
+  border-width: 2px;
+  background: #d8f3dc;
+}
+.pop.ult-dmg {
+  font-size: 24px;
+  top: 44%;
+  z-index: 7;
+}
+@media (prefers-reduced-motion: reduce) {
+  #pet-cv.ult-ready,
+  .ult-tag,
+  #pet-cv.evolving,
+  #pet-cv.evolved,
+  .evo-banner {
+    animation: none;
+  }
+  #pet-cv.ult-ready {
+    filter: drop-shadow(0 0 3px #ffd23f);
+  }
+}

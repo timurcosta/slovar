@@ -1,13 +1,15 @@
 // Развитие на главной: «что дальше» в карточке героя (яйцо, рост питомца), вылупление — праздник,
-// яйцо на экране победы. Счёт в бою — battle/growth.js.
+// яйцо на экране победы. Счёт в бою — battle/growth.js. Превращение и имя питомца — ui/screens/petevo.js.
 import { $, esc } from "../../lib/dom.js";
 import { ITEM } from "../../content/items.js";
 import { EGG_OF, PET_STAGES, petStage } from "../../content/pets.js";
+import { stageName } from "../../content/petforms.js";
 import { drawEgg } from "../../render/egg.js";
 import { drawPet } from "../../render/hero.js";
 import { P, save } from "../../state/profile.ts";
 import { sfx } from "../../audio/sfx.js";
 import { confetti } from "../confetti.js";
+import { maybeEvolve, nameForm, readName } from "./petevo.js";
 
 /** Яйца, которые греются: [{id, e, n}] (n — верных ответов, e — запись PET_EGGS). */
 const eggsNow = () =>
@@ -25,13 +27,18 @@ export function growHTML() {
   );
   const pet = ITEM[P.equip.pet];
   if (pet?.dmgPlus) {
+    // имя от ребёнка (если есть), облик сейчас и следующий: «Барсик (Котик) → Боевой кот · 30 из 500»
     const n = P.petXp?.[pet.id] || 0,
       s = petStage(n),
-      next = PET_STAGES[s + 1];
+      next = PET_STAGES[s + 1],
+      own = P.petNames?.[pet.id],
+      now = stageName(pet.id, s) || pet.name,
+      who = own ? `<b>${esc(own)}</b> (${esc(now)})` : `<b>${esc(now)}</b>`,
+      btn = `<button class="pet-name-btn" type="button" id="btn-pet-name">${own ? "Имя" : "Назвать"}</button>`;
     rows.push(
       next
-        ? `<div class="grow-row solo"><span><b>${esc(pet.name)}</b> · ${PET_STAGES[s].name.toLowerCase()}, до ${next.to} ${n} из ${next.at}</span>${bar((n - PET_STAGES[s].at) / (next.at - PET_STAGES[s].at))}</div>`
-        : `<div class="grow-row solo"><span><b>${esc(pet.name)}</b> · Легенда! Сильнее не бывает</span></div>`,
+        ? `<div class="grow-row solo"><span>${who} → ${esc(stageName(pet.id, s + 1))} · ${n} из ${next.at} ${btn}</span>${bar((n - PET_STAGES[s].at) / (next.at - PET_STAGES[s].at))}</div>`
+        : `<div class="grow-row solo"><span>${who} · Легенда! Сильнее не бывает ${btn}</span></div>`,
     );
   }
   return rows.join("");
@@ -65,7 +72,7 @@ export function maybeHatch() {
   if (!$("hatch") || $("s-home").hidden || !$("hatch").hidden) return;
   if (["task-note", "login", "prefs"].some((id) => $(id) && !$(id).hidden)) return;
   const ready = eggsNow().find(({ e, n }) => n >= e.need);
-  if (!ready) return;
+  if (!ready) return maybeEvolve(); // яйца нет — может быть, питомец вырос, а превращения ещё не видели
   const { id, e } = ready,
     pet = ITEM[id];
   $("hatch-h").textContent = "Яйцо треснуло!";
@@ -98,8 +105,10 @@ export function maybeHatch() {
     $("hatch-h").textContent = `Ура! Это ${pet.name}!`;
     $("hatch-text").textContent = `${pet.perk}. Он твой навсегда и растёт вместе с тобой.`;
     $("hatch-btns").innerHTML =
+      nameForm(id) +
       `<button class="btn gold" id="btn-hatch-wear">Взять в бой</button><button class="btn" id="btn-hatch-later">Потом</button>`;
     const close = () => {
+      readName(id); // назвал малыша прямо в окне вылупления
       $("hatch").hidden = true;
       clearInterval(hatchTimer);
       document.dispatchEvent(new CustomEvent("hatched"));

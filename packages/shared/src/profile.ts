@@ -200,6 +200,10 @@ export interface Profile {
   duels?: { day: string; n: number; w?: Record<string, number> } | null;
   /** Пробуждение оружия: id оружия → верных ответов с ним в руке (звёзды ★1–★5 — AWAKEN_AT в progress/awaken.js). */
   wpXp?: Record<string, number>;
+  /** Превращения питомцев, которые ребёнок уже видел: id питомца → ступень (сцена — один раз). */
+  petSeen?: Record<string, number>;
+  /** Имена питомцев от ребёнка: id питомца → имя (буквы, пробел, дефис, до 12 знаков). */
+  petNames?: Record<string, string>;
 }
 
 /**

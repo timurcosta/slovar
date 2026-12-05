@@ -1304,7 +1304,7 @@ function resolve(ok, timeout) {
     const petAt = petRun ? petStartAt(delay) : delay + 140,
       petHit = petAt + petHitDelay();
     if (!blocked) later(petAttack, petAt);
-    growOnCorrect(petHit); // питомец растёт, яйца греются (battle/growth.js)
+    const growEnd = growOnCorrect(petHit); // питомец растёт (сцена превращения), яйца греются (battle/growth.js)
     pathOnCorrect(!!G.type); // Путь героя: очко, «Пишу сам» — два (progress/path.js)
     awakenOnCorrect(delay); // оружие пробуждается: звёзды ★1–★5 (battle/awaken.js)
     later(() => {
@@ -1461,6 +1461,7 @@ function resolve(ok, timeout) {
         volleyEnd,
         gearEnd,
         formAt ? formAt + 1500 : 0,
+        growEnd,
       ),
     );
   } else {
