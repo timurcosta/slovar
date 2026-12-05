@@ -54,7 +54,8 @@ export function renderHUD() {
   const sup = $("hero-super");
   sup.hidden = !g.super;
   if (g.super) {
-    const k = Math.min(1, (G.super || 0) / g.superNeed);
+    // после ошибки шкала гаснет в момент удара босса (G.superLag, battle/gearfx.js), до него видна прежней
+    const k = Math.min(1, (G.superLag ?? G.super ?? 0) / g.superNeed);
     sup.querySelector("i").style.transform = `scaleX(${k})`;
     sup.classList.toggle("full", k >= 1);
   }

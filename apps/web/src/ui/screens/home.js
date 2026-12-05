@@ -28,6 +28,7 @@ import { paintIcons } from "../icons.js";
 import { maybeNote, renderTaskCards } from "./task.js";
 import { hwLeftHTML, renderHomework } from "./homework.js";
 import { growHTML, maybeHatch, paintEggs } from "./eggs.js";
+import { awakenHTML } from "./awaken.js";
 import { setsWorn } from "../../content/sets.js";
 import { hwLocked } from "../../progress/homework.ts";
 
@@ -174,7 +175,7 @@ export function renderHome() {
   heroCard("home");
   $("home-perks").innerHTML = perkChips(gear());
   // что дальше: яйцо и рост питомца (ui/screens/eggs.js); готовое яйцо вылупляется прямо здесь
-  $("home-grow").innerHTML = growHTML();
+  $("home-grow").innerHTML = growHTML() + awakenHTML(); // + звёзды оружия (ui/screens/awaken.js)
   $("home-grow").hidden = !$("home-grow").innerHTML;
   paintEggs($("home-grow"));
   setTimeout(maybeHatch, 900);

@@ -32,6 +32,7 @@ import { toast } from "../toast.js";
 import { show } from "../screens.js";
 import { perkChips } from "./home.js";
 import "./shop-act2.css";
+import { awakenLine, weaponCardName } from "./awaken.js";
 
 export let shopTab = "weapon",
   tryOn = null;
@@ -107,7 +108,7 @@ function setLine(i) {
 }
 function keeperOnItem(i) {
   const L = MERCHANT_LINES;
-  if (P.owned[i.id]) return keeperSay(setLine(i) || line(L.owned));
+  if (P.owned[i.id]) return keeperSay(awakenLine(i) || setLine(i) || line(L.owned));
   if (i.egg) return keeperSay((i.id in (P.eggs || {}) ? L.eggWarm : L.egg).replace("{boss}", EGG_OF[i.id]?.boss || ""));
   if (i.trophy) return keeperSay(L.trophy.replace("{key}", i.opens));
   if (i.gift) return keeperSay(L.gift);
@@ -334,7 +335,7 @@ function card(i, lvl) {
   const set = SET_OF[i.id],
     sw = set && setsWorn(P.equip).find((x) => x.set === set);
   const setTag = set ? `<span class="shop-set">Набор «${esc(set.name)}» ${sw ? sw.n : 0}/${setMax(set)}</span>` : "";
-  return `<div class="icard${on ? " on" : ""}${locked ? " lock" : ""}${tier}" data-try="${i.id}" tabindex="0"><canvas id="ic-${i.id}"></canvas>${badge}<b>${esc(i.name)}</b>${setTag}<small>${esc(i.perk)}</small><div class="act">${act}</div></div>`;
+  return `<div class="icard${on ? " on" : ""}${locked ? " lock" : ""}${tier}" data-try="${i.id}" tabindex="0"><canvas id="ic-${i.id}"></canvas>${badge}<b>${weaponCardName(i)}</b>${setTag}<small>${esc(i.perk)}</small><div class="act">${act}</div></div>`;
 }
 function renderLook() {
   const L = heroLook(),

@@ -1,0 +1,29 @@
+/* Пробуждение оружия: звёзды на главной и в лавке (ui/screens/awaken.js). */
+.wstars {
+  font-style: normal;
+  color: #e0a800;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  text-shadow: 1px 1px 0 rgba(20, 26, 51, 0.25);
+}
+.wstars.max {
+  color: #ff8a00;
+  animation: wstarsPulse 1.2s steps(2) infinite;
+}
+@keyframes wstarsPulse {
+  50% {
+    color: #ffd23f;
+  }
+}
+.grow-row.awaken .gbar em {
+  background: linear-gradient(90deg, #ffd23f, #ff8a00);
+}
+.icard b .wstars {
+  display: block;
+  font-size: 11px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wstars.max {
+    animation: none;
+  }
+}

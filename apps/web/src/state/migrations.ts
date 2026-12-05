@@ -123,6 +123,7 @@ export function freshProfile(): Profile {
     petXp: {},
     eggs: {},
     wordblade: 0,
+    wpXp: {},
   };
 }
 
@@ -251,5 +252,12 @@ export function migrateProfile(stored: Partial<Profile> | null, legacyHero?: { x
     applyRalinaGift(P, false);
     P.lepToast = 1;
   }
+
+  // пробуждение оружия (декабрь 2026): у старых сохранений счётчика нет, битый заменяется пустым, мусор выкидывается
+  const wp = P.wpXp;
+  P.wpXp = {};
+  if (isMap(wp))
+    for (const [id, n] of Object.entries(wp as Record<string, unknown>))
+      if (typeof n === "number" && Number.isFinite(n) && n > 0) P.wpXp[id] = Math.floor(n);
   return P;
 }

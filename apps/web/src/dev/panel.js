@@ -13,6 +13,7 @@ import { LS } from "../state/storage.ts";
 import { settings } from "../state/settings.ts";
 import { gear } from "../progress/gear.js";
 import { frontier } from "../progress/unlocks.js";
+import { AWAKEN_AT, awakenStar, starsText } from "../progress/awaken.js";
 import { G, startCustom } from "../battle/run.js";
 import { renderHUD } from "../battle/hud.js";
 import { answer } from "../battle/round.js";
@@ -119,6 +120,7 @@ function heroTab(body) {
       <button class="btn small primary" id="dev-go">В бой: ${esc(BOSSES[boss].name)}</button></div>
     </div></div>
     <div class="tabs">${SLOTS.map(([k, n]) => `<button class="tab" data-slot="${k}" aria-selected="${k === slot}">${n}</button>`).join("")}</div>
+    ${slot === "weapon" ? awakenRow() : ""}
     <div class="dev-grid">${ITEMS.filter((i) => i.slot === slot)
       .map(
         (i) =>
@@ -140,11 +142,31 @@ function heroTab(body) {
         render();
       }),
   );
+  body.querySelectorAll("[data-star]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        // звёзды пишутся в настоящий профиль (бой-песочница потом вернёт как было); «почти» — на ответ до звезды
+        const [s, near] = b.dataset.star.split(":").map(Number);
+        P.wpXp = P.wpXp || {};
+        P.wpXp[equip.weapon] = s ? AWAKEN_AT[s - 1] - near : 0;
+        save();
+        render();
+      }),
+  );
   $("dev-mine").onclick = () => {
     equip = { ...P.equip };
     render();
   };
   $("dev-go").onclick = () => fight(BOSSES[boss]);
+}
+
+/** Звёзды пробуждения оружия, которое в песочнице: выставить ровно или «почти» (следующий верный зажжёт звезду). */
+function awakenRow() {
+  const n = P.wpXp?.[equip.weapon] || 0;
+  const btn = (s, near) =>
+    `<button class="btn small" data-star="${s}:${near ? 1 : 0}">${near ? `почти ★${s}` : starsText(s)}</button>`;
+  return `<div class="row"><span>Пробуждение: ${starsText(awakenStar(n))} (${n} верных)</span>
+    ${[0, 1, 2, 3, 4, 5].map((s) => btn(s, false)).join("")}${[1, 2, 3, 4, 5].map((s) => btn(s, true)).join("")}</div>`;
 }
 
 function abilTab(body) {

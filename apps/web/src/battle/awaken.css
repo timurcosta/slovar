@@ -1,0 +1,11 @@
+/* Пробуждение оружия: звёзды над героем, когда загорается новая (battle/awaken.js). */
+.pop.awaken {
+  top: 24%;
+  z-index: 8; /* поверх эффектов pixelfx */
+  font-size: 15px;
+  color: #ffd23f;
+  text-shadow:
+    2px 2px 0 var(--ink),
+    0 0 6px #fff3a0;
+  white-space: nowrap;
+}

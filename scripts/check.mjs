@@ -1714,6 +1714,139 @@ async function act2W45Glance(p, shot) {
   await shot("08-colossus");
 }
 
+// ---------- Пробуждение оружия ★1–★5 ----------
+// Лазерный меч на ★2, до ★3 ещё 3 верных; Линейка-меч и Меч Сверхновой уже пробуждены (★5), у остального — звёзды
+// поменьше. Без щита и крыльев: ошибка точно бьёт героя, и шкала супер-удара должна погаснуть.
+const AWAKEN_KID = {
+  ...SHOP2_KID,
+  profile: {
+    ...SHOP2_KID.profile,
+    owned: {
+      ...SHOP2_KID.profile.owned,
+      ...Object.fromEntries(
+        ["novasword", "dragonblade", "sandsaber", "vinewhip", "crystalpick", "neondisc", "lightspear"].map((w) => [
+          w,
+          1,
+        ]),
+      ),
+    },
+    equip: { ...SHOP2_KID.profile.equip, weapon: "lasersword", helmet: "nohelmet", back: "noback" },
+    wpXp: {
+      lasersword: 697,
+      ruler: 3000,
+      pen: 120,
+      blaster: 750,
+      dragonblade: 1600,
+      novasword: 3000,
+      sandsaber: 320,
+      neondisc: 3000,
+      lightspear: 1500,
+    },
+  },
+};
+/** Пробуждение: звезда загорается в бою, звёзды в лавке и на главной, ★5 с супер-ударом, шкала гаснет на ошибке. */
+async function awaken(p, shot, { expect }) {
+  await enter(p);
+  await tick(p, 1100);
+  await p.locator("#home-grow").scrollIntoViewIfNeeded();
+  await shot("01-home");
+  expect(
+    (await p.textContent("#home-grow")).includes("Лазерный меч ★★☆☆☆ · до ★3 ещё 3"),
+    "на главной нет строки «Лазерный меч ★★☆☆☆ · до ★3 ещё 3»",
+  );
+  // бой: три верных ответа — загорается ★3
+  await act2Boss(p, 37);
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  for (let n = 1; n <= 3; n++) {
+    await act2Answer(p);
+    if (n < 3) await tick(p, 2600);
+  }
+  await tick(p, 1000);
+  await shot("02-star-up");
+  expect(await has(p, ".pop.awaken"), "звезда загорелась, а надписи над героем нет");
+  await tick(p, 2000);
+  await p.click("#btn-quit");
+  await tick(p, 600);
+  await p.locator("#home-grow").scrollIntoViewIfNeeded();
+  await shot("03-home-star3");
+  expect((await p.textContent("#home-grow")).includes("★★★☆☆"), "после боя на главной не ★3");
+  // лавка: звёзды на карточках оружия, Котофей про звёзды
+  await p.click("#btn-shop");
+  await tick(p);
+  await p.click('#tabs .tab[data-s="weapon"]');
+  await tick(p);
+  await p.click('[data-try="lasersword"] canvas');
+  await tick(p, 200);
+  await shot("04-shop-weapons");
+  expect((await p.textContent("#keeper-say")).includes("★★★☆☆"), "Котофей молчит про звёзды Лазерного меча");
+  await p.locator(".keeper").scrollIntoViewIfNeeded();
+  await shot("04b-shop-keeper");
+  expect(
+    (await p.textContent('[data-try="ruler"] b')).includes("Пробуждённая Линейка-меч"),
+    "у Линейки-меча на ★5 нет имени «Пробуждённая …»",
+  );
+  await shopGallery(p, "awaken-05-weapons-all.png", 4);
+  // новые рисунки оружия Акта 2 со звёздами (вкладка «Миры»)
+  await p.click('#tabs .tab[data-s="worlds"]');
+  await tick(p);
+  await shopGallery(p, "awaken-06-worlds-all.png", 4);
+  // Меч Сверхновой ★5: «Пробуждённый», супер-удар «Небесный Столп»
+  await p.click('#tabs .tab[data-s="weapon"]');
+  await tick(p);
+  await p.click('[data-eq="novasword"]');
+  await tick(p);
+  await shot("07-shop-awoken");
+  await p.click("#btn-shop-back");
+  await tick(p);
+  await p.locator("#home-grow").scrollIntoViewIfNeeded();
+  await shot("08-home-awoken");
+  expect(
+    (await p.textContent("#home-grow")).includes("Пробуждённый Меч Сверхновой ★★★★★ · СУПЕР «Небесный Столп»"),
+    "на главной нет «Пробуждённый Меч Сверхновой» с супер-ударом",
+  );
+  // шкала копится, ошибка её обнуляет: трещина и пустая полоска. В бой — с Линейкой-мечом ★5 («Слово Силы»):
+  // Меч Сверхновой свалил бы Верблюда раньше, чем шкала заполнится второй раз
+  await p.click("#btn-shop");
+  await tick(p);
+  await p.click('#tabs .tab[data-s="weapon"]');
+  await tick(p);
+  await p.click('[data-eq="ruler"]');
+  await tick(p);
+  await p.click("#btn-shop-back");
+  await tick(p);
+  await act2Boss(p, 37);
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  expect(!(await p.locator("#hero-super").isHidden()), "у пробуждённого оружия нет шкалы супер-удара");
+  for (let n = 1; n <= 4; n++) {
+    await act2Answer(p);
+    await tick(p, 2600);
+  }
+  await shot("09-super-half");
+  await act2Answer(p, false);
+  await tick(p, 700);
+  await shot("10-super-crack");
+  await tick(p, 1600);
+  const k = await p.evaluate(() => getComputedStyle(document.querySelector("#hero-super i")).transform);
+  expect(/matrix\(0, /.test(k) || k === "none" || k.includes("scaleX(0)"), `после ошибки шкала не обнулилась: ${k}`);
+  await shot("11-super-empty");
+  // 8 верных — шкала полна, девятый — «Слово Силы»
+  for (let n = 1; n <= 8; n++) {
+    await act2Answer(p);
+    await tick(p, 2600);
+  }
+  expect(await has(p, "#hero-super.full"), "шкала пробуждённой линейки не заполнилась за 8 верных");
+  await act2Answer(p);
+  await tick(p, 500);
+  await shot("12-super-fire");
+  await tick(p, 500);
+  await shot("13-super-hit");
+  await tick(p, 2000);
+  await p.click("#btn-quit");
+  await tick(p, 600);
+}
+
 const SCENARIOS = [
   {
     // учитель завёл ученика «Тест» с кодом ABC234, ученик открывает игру впервые
@@ -2421,6 +2554,8 @@ const SCENARIOS = [
   { name: "tablet", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 820, height: 1180 }, run: bigScreens },
   { name: "laptop", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 1024, height: 768 }, run: bigScreens },
   { name: "desktop", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 1440, height: 900 }, run: bigScreens },
+  // пробуждение оружия: ★3 загорается в бою, звёзды в лавке и на главной, ★5 с супер-ударом, шкала гаснет на ошибке
+  { name: "awaken", kid: AWAKEN_KID, storage: ACT2_STORAGE, run: awaken },
 ];
 
 const tick = (p, ms = 400) => p.clock.runFor(ms);

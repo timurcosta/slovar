@@ -8,6 +8,7 @@ import { RAGE_MUL, SUPER_MUL, SUPER_NEED } from "../src/progress/superrules.js";
 import { MAXL, levelOf } from "../src/progress/levels.ts";
 import { PET_EGGS, PET_STAGES } from "../src/content/pets.js";
 import { SETS, SET_HEARTS_MAX } from "../src/content/sets.js";
+import { AWAKEN_AT, AWAKEN_DMG, AWAKEN_SUPER } from "../src/progress/awaken.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -93,6 +94,15 @@ describe("развитие", () => {
     expect({
       stages: PET_STAGES.map((s) => `${s.name}: ${s.at} ответов, +${s.dmg}`),
       eggs: PET_EGGS.map((e) => `${e.pet} за «${e.boss}»: ${e.need} ответов`),
+    }).toMatchSnapshot();
+  });
+});
+
+describe("пробуждение оружия", () => {
+  it("пороги звёзд, урон за звезду, супер-удар на ★5", () => {
+    expect({
+      stars: AWAKEN_AT.map((n, i) => `★${i + 1}: ${n} верных, урон +${(i + 1) * AWAKEN_DMG}`),
+      super: AWAKEN_SUPER,
     }).toMatchSnapshot();
   });
 });

@@ -4,6 +4,7 @@ import { PET_CAP, PET_PAL, PET_SPR, PET_SPR2 } from "../content/pets.js";
 import { AURA_COL, AURA_GLOWC, EPIC_AURA } from "../content/auras.js";
 import { COSTUMES, COSTUME_KEY } from "../content/costumes.js";
 import { setBonus } from "../content/sets.js";
+import { ITEM, rarityOf } from "../content/items.js";
 import { shadeHex } from "./color.js";
 // Внешность игрока по умолчанию задаёт игра (setLookSource в ui/herolook.js): render не читает профиль сам,
 // поэтому героя может нарисовать и кабинет, передав look в eq.
@@ -17,6 +18,10 @@ const petLv = (eq) => eq.petLv ?? petLvSource(eq.pet) ?? 0;
 // Ступень роста Клинка Владыки Слова (0…5): так же — игра задаёт источник, кабинет может передать eq.bladeLv.
 let bladeSource = () => 0;
 export const setBladeSource = (fn) => (bladeSource = fn);
+
+// Звёзды пробуждения оружия (0…5) так же: игра задаёт источник по id оружия, кабинет может передать eq.wpStar.
+let awakenSource = () => 0;
+export const setAwakenSource = (fn) => (awakenSource = fn);
 
 // guns and blasters are drawn level, the rest lean forward (see the weapon block)
 const LEVEL_WEAPONS = ["dualblaster", "railgun", "annihilator", "rocket", "blackhole", "blaster", "cannon", "neondisc"];
@@ -1231,70 +1236,194 @@ export function drawHero(cv, eq, wrap, fr = 0) {
         P(wx + 3, oy, "#fff3a0");
         break;
       case "sandsaber": {
-        // изогнутая сабля: клинок к концу загибается, золотая гарда, бирюзовая рукоять
-        R(wx, oy + 2, 2, 8, "#fff3d0");
-        R(wx + 1, oy + 2, 1, 8, "#d8a050");
-        R(wx, oy, 2, 2, "#fff3d0");
-        P(wx + 1, oy - 1, "#fff3d0");
-        P(wx + 2, oy - 2, "#fff3d0");
-        P(wx + 2, oy - 1, "#d8a050");
-        P(wx + 3, oy - 3, "#ffffff");
-        R(wx - 2, oy + 10, 6, 1, "#ffd23f");
-        P(wx - 2, oy + 9, "#ffd23f");
-        R(wx, oy + 11, 2, 2, "#2a9d8f");
+        // Клинок Самума: широкий изогнутый клинок пустыни — к концу расширяется и загибается вперёд, по нему
+        // бирюзовые руны, золотая гарда с завитками и самоцветом, бирюзовая рукоять с золотым навершием
+        const E = "#fffbe8", // режущая кромка
+          B = "#f0c070",
+          S = "#b07a3a"; // обух в тени
+        for (let b = 3; b <= 9; b++) {
+          P(wx - 1, oy + b, E);
+          P(wx, oy + b, B);
+          P(wx + 1, oy + b, S);
+        }
+        for (let b = -1; b <= 2; b++) {
+          P(wx - 1, oy + b, E);
+          R(wx, oy + b, 2, 1, B);
+          P(wx + 2, oy + b, S);
+        }
+        R(wx, oy - 3, 1, 2, E);
+        R(wx + 1, oy - 3, 2, 2, B);
+        P(wx + 3, oy - 2, S);
+        P(wx + 1, oy - 4, E);
+        P(wx + 2, oy - 4, B);
+        P(wx + 3, oy - 4, S);
+        P(wx + 3, oy - 5, E);
+        P(wx + 4, oy - 6, "#ffffff");
+        [1, 4, 7].forEach((b) => P(wx, oy + b, "#3ccfc6")); // руны
+        P(wx + 1, oy - 1, "#8af0e8");
+        R(wx - 3, oy + 10, 7, 1, "#ffd23f");
+        P(wx - 3, oy + 9, "#ffd23f");
+        P(wx + 3, oy + 9, "#ffd23f");
+        P(wx - 4, oy + 8, "#f0a000");
+        P(wx + 4, oy + 8, "#f0a000");
+        P(wx, oy + 10, "#3ccfc6");
+        R(wx, oy + 11, 1, 2, "#2a9d8f");
+        P(wx, oy + 13, "#ffd23f");
         break;
       }
-      case "vinewhip":
-        // лиана с листиками, у руки свёрнута кольцом
-        R(wx, oy - 2, 1, 12, "#2b9348");
-        P(wx + 1, oy - 3, "#2b9348");
-        P(wx + 2, oy - 3, "#5cc95c");
-        [
-          [1, 0],
-          [-1, 3],
+      case "vinewhip": {
+        // Хлыст Изумрудного Змея: толстый изумрудный хлыст изгибается змеёй, на конце — голова с красным глазом,
+        // язык то высовывается, то прячется; рукоять в золотых кольцах с изумрудом
+        const body = [
+          [0, 9],
+          [0, 8],
+          [1, 7],
           [1, 6],
-          [-1, 8],
-        ].forEach(([a, b]) => P(wx + a, oy + b, "#7fe07a"));
-        R(wx - 1, oy + 10, 3, 1, "#1b6b30");
-        P(wx - 1, oy + 11, "#1b6b30");
-        P(wx + 1, oy + 11, "#1b6b30");
-        R(wx - 1, oy + 12, 3, 1, "#2b9348");
+          [1, 5],
+          [0, 4],
+          [-1, 3],
+          [-1, 2],
+          [-1, 1],
+          [0, 0],
+          [1, -1],
+          [1, -2],
+        ];
+        body.forEach(([a, b], k) => {
+          P(wx + a, oy + b, "#7fe07a");
+          P(wx + a + 1, oy + b, "#1b6b30");
+          if (k % 2) P(wx + a, oy + b, "#b6ff6a"); // чешуя блестит
+        });
+        R(wx + 1, oy - 5, 3, 3, "#2b9348");
+        R(wx + 1, oy - 5, 3, 1, "#7fe07a");
+        P(wx + 4, oy - 4, "#2b9348");
+        P(wx + 4, oy - 3, "#1b6b30");
+        P(wx + 3, oy - 4, "#ff3b3b"); // глаз
+        P(wx + 2, oy - 6, "#5cc95c");
+        if ((fr || 0) % 4 < 2) {
+          P(wx + 5, oy - 3, "#ff4fd8");
+          P(wx + 6, oy - 4, "#ff4fd8");
+        }
+        P(wx - 2, oy + 5, "#5cc95c"); // листики
+        P(wx + 3, oy + 2, "#5cc95c");
+        P(wx + 2, oy + 3, "#7fe07a");
+        R(wx, oy + 10, 1, 3, "#1b6b30");
+        P(wx, oy + 10, "#ffd23f");
+        P(wx, oy + 12, "#ffd23f");
+        P(wx, oy + 13, "#3cff8a");
         break;
+      }
       case "crystalpick":
-        // рукоять и двойной хрустальный клюв
-        R(wx, oy + 1, 1, 12, "#6b4e31");
-        R(wx - 3, oy - 1, 7, 2, "#b060d0");
-        R(wx - 3, oy - 1, 7, 1, "#e88af0");
-        P(wx - 4, oy, "#e88af0");
-        P(wx + 4, oy, "#e88af0");
-        P(wx - 5, oy + 1, "#ffc8f8");
-        P(wx + 5, oy + 1, "#ffc8f8");
-        P(wx, oy - 1, "#ffffff");
-        P(wx, oy - 2, "#b060d0");
+        // Сокрушитель Самоцветов: тяжёлый молот-кирка — огромная хрустальная голова с клювом и шипом,
+        // рукоять из тёмного металла в золотых кольцах
+        R(wx, oy + 1, 1, 12, "#4a3a6a");
+        P(wx, oy + 4, "#ffd23f");
+        P(wx, oy + 8, "#ffd23f");
+        P(wx, oy + 13, "#45d1e6");
+        R(wx - 2, oy - 3, 5, 4, "#b060d0");
+        R(wx - 2, oy - 3, 5, 1, "#e88af0");
+        R(wx - 2, oy, 5, 1, "#7a3aa0");
+        P(wx - 1, oy - 2, "#ffc8f8");
+        P(wx, oy - 2, "#ffffff");
+        P(wx + 1, oy - 1, "#ffc8f8");
+        // клюв влево и вниз
+        R(wx - 4, oy - 2, 2, 2, "#e88af0");
+        P(wx - 4, oy - 2, "#ffc8f8");
+        P(wx - 5, oy - 1, "#e88af0");
+        P(wx - 5, oy, "#ffc8f8");
+        P(wx - 6, oy + 1, "#ffffff");
+        // боёк-кристалл вправо
+        R(wx + 3, oy - 4, 2, 6, "#7a3aa0");
+        R(wx + 3, oy - 4, 2, 1, "#ffc8f8");
+        P(wx + 3, oy - 3, "#e88af0");
+        P(wx + 3, oy - 1, "#e88af0");
+        P(wx + 5, oy - 2, "#b060d0");
+        // кристаллы растут сверху
+        R(wx - 1, oy - 5, 1, 2, "#ffc8f8");
+        P(wx, oy - 4, "#e88af0");
+        P(wx, oy - 6, "#ffffff");
+        R(wx, oy - 5, 1, 1, "#ffc8f8");
+        P(wx + 1, oy - 4, "#ffc8f8");
         break;
       case "neondisc": {
-        // неоновое кольцо у руки, зубцы крутятся
-        const t = (fr || 0) % 2;
-        R(wx, oy + 9, 3, 5, "#172a78");
-        R(wx, oy + 8, 3, 1, "#45d1e6");
-        R(wx, oy + 14, 3, 1, "#45d1e6");
-        R(wx - 1, oy + 9, 1, 5, "#45d1e6");
-        R(wx + 3, oy + 9, 1, 5, "#45d1e6");
-        P(wx + 1, oy + 11, "#ffffff");
-        P(t ? wx - 1 : wx + 3, oy + 8, "#ff4fd8");
-        P(t ? wx + 3 : wx - 1, oy + 14, "#ff4fd8");
-        P(wx + 1, oy + 7 + t * 8, "#7ff0ff");
+        // Кибер-Чакрам: крупное неоновое кольцо с зубцами, внутри — розовое кольцо и белая втулка, зубцы крутятся
+        const cx0 = wx + 2,
+          cy0 = oy + 10,
+          t = (fr || 0) % 4;
+        const ring = [
+          [-1, -4],
+          [0, -4],
+          [1, -4],
+          [-2, -3],
+          [2, -3],
+          [-3, -2],
+          [3, -2],
+          [-3, -1],
+          [3, -1],
+          [-3, 0],
+          [3, 0],
+          [-3, 1],
+          [3, 1],
+          [-3, 2],
+          [3, 2],
+          [-2, 3],
+          [2, 3],
+          [-1, 4],
+          [0, 4],
+          [1, 4],
+        ];
+        R(cx0 - 2, cy0 - 3, 5, 7, "#172a78");
+        R(cx0 - 3, cy0 - 2, 7, 5, "#172a78");
+        ring.forEach(([a, b]) => P(cx0 + a, cy0 + b, "#45d1e6"));
+        [
+          [0, -2],
+          [-1, -1],
+          [1, -1],
+          [-2, 0],
+          [2, 0],
+          [-1, 1],
+          [1, 1],
+          [0, 2],
+        ].forEach(([a, b]) => P(cx0 + a, cy0 + b, "#ff4fd8"));
+        P(cx0, cy0, "#ffffff");
+        // зубцы: четыре, поворачиваются на каждом кадре
+        const teeth = [
+          [
+            [0, -5],
+            [4, 0],
+            [0, 5],
+            [-4, 0],
+          ],
+          [
+            [3, -4],
+            [4, 3],
+            [-3, 4],
+            [-4, -3],
+          ],
+        ][t % 2];
+        teeth.forEach(([a, b], k) => P(cx0 + a, cy0 + b, k % 2 ? "#ff4fd8" : "#7ff0ff"));
+        P(cx0 - 2, cy0 - 3, "#a8f0ff");
         break;
       }
       case "lightspear":
-        // длинное древко и белый наконечник-ромб
-        R(wx, oy - 1, 1, 14, "#e0c080");
-        P(wx, oy + 3, "#ffd23f");
+        // Копьё Сверхсвета: золотое древко с белыми рунами, золотые крылышки у наконечника,
+        // большой наконечник-ромб из белого света с голубым ядром
+        R(wx, oy, 1, 14, "#f0d890");
+        [2, 6, 10].forEach((b) => P(wx, oy + b, "#ffffff"));
+        P(wx, oy + 4, "#ffd23f");
         P(wx, oy + 8, "#ffd23f");
-        P(wx, oy - 5, "#ffffff");
-        R(wx - 1, oy - 4, 3, 1, "#ffffff");
+        P(wx, oy + 13, "#ffd23f");
+        R(wx - 2, oy - 1, 5, 1, "#ffd23f");
+        P(wx - 3, oy - 2, "#ffd23f");
+        P(wx + 3, oy - 2, "#ffd23f");
+        P(wx - 3, oy - 3, "#fff3a0");
+        P(wx + 3, oy - 3, "#fff3a0");
+        P(wx, oy - 2, "#ffe680");
         R(wx - 1, oy - 3, 3, 1, "#fff3a0");
-        P(wx, oy - 2, "#fff3a0");
+        R(wx - 2, oy - 4, 5, 1, "#fff3a0");
+        R(wx - 1, oy - 5, 3, 1, "#ffffff");
+        P(wx, oy - 6, "#ffffff");
+        P(wx, oy - 4, "#7ff0ff");
+        P(wx, oy - 3, "#ffffff");
         break;
       case "wordblade": {
         // золотой клинок-перо; на каждой ступени роста светится ещё один пиксель
@@ -1404,9 +1533,10 @@ export function drawHero(cv, eq, wrap, fr = 0) {
     }
   };
   // guns are held level; everything else leans forward like a sword in a fighting stance:
-  // drawn upright on its own layer, then each row shifts right 1px per 2 rows above the hand (3–4 for long blades)
-  if (LEVEL_WEAPONS.includes(eq.weapon)) drawWeapon();
-  else {
+  // drawn upright on its own layer, then each row shifts right 1px per 2 rows above the hand (3–4 for long blades).
+  // Пиксели оружия запоминаются (wpx): вокруг них после общего контура светится пробуждение (weaponGlow).
+  const wpx = new Set();
+  {
     const oc = document.createElement("canvas");
     oc.width = CW;
     oc.height = CH;
@@ -1414,6 +1544,7 @@ export function drawHero(cv, eq, wrap, fr = 0) {
     cx.setTransform(x.getTransform());
     drawWeapon();
     cx = x;
+    const level = LEVEL_WEAPONS.includes(eq.weapon);
     const hand = Math.round(x.getTransform().f) + oy + 12;
     // rightmost pixel of every row; long blades get a steeper lean so the tip never leaves the canvas
     const d = oc.getContext("2d").getImageData(0, 0, CW, CH).data,
@@ -1427,11 +1558,13 @@ export function drawHero(cv, eq, wrap, fr = 0) {
         }
     }
     const shift = (j, t) => (t ? Math.floor((hand - j) / t) : 0);
-    const tilt = [2, 3, 4].find((t) => right.every((r, j) => r < 0 || r + shift(j, t) <= CW - 2)) || 0;
+    const tilt = level ? 0 : [2, 3, 4].find((t) => right.every((r, j) => r < 0 || r + shift(j, t) <= CW - 2)) || 0;
     x.save();
     x.setTransform(1, 0, 0, 1, 0, 0);
     for (let j = 0; j < CH; j++) x.drawImage(oc, 0, j, CW, 1, shift(j, tilt), j, CW, 1);
     x.restore();
+    for (let j = 0; j < CH; j++)
+      for (let i = 0; i < CW; i++) if (d[(j * CW + i) * 4 + 3]) wpx.add((j << 8) | (i + shift(j, tilt)));
   }
   R(ox + 14, oy + 13, 4, 1, C.skin);
   R(ox + 4, oy + 13, 2, 1, C.skin);
@@ -1441,6 +1574,7 @@ export function drawHero(cv, eq, wrap, fr = 0) {
   // whole-figure outline, classic pixel-art style
   outlineAll(x, CW, CH);
   petGlow(x, CW, CH, pet, fr, TOP);
+  weaponGlow(x, CW, CH, wpx, eq, fr);
   x.setTransform(1, 0, 0, 1, LX, TOP);
   // Планетарная корона: планета с кольцом облетает голову
   if (eq.helmet === "planetcrown") {
@@ -1700,6 +1834,89 @@ function petGlow(x, CW, CH, pet, fr, TOP) {
       x.fillStyle = gold ? (tw === 0 ? "#ffffff" : "rgba(255,210,63,.95)") : "rgba(150,232,255,.85)";
       x.fillRect(i, j, 1, 1);
     }
+}
+// Искры оружия Акта 2: бегут вокруг клинка без контура (светятся) — песок, светлячки, осколки, неон, свет.
+const WEAPON_SPARK = {
+  sandsaber: ["#fff3d0", "#f0c070", "#3ccfc6"],
+  vinewhip: ["#b6ff6a", "#fff3a0", "#5cc95c"],
+  crystalpick: ["#ffffff", "#ffc8f8", "#e88af0"],
+  neondisc: ["#7ff0ff", "#ff4fd8", "#ffffff"],
+  lightspear: ["#ffffff", "#fff3a0", "#7ff0ff"],
+};
+// Ореол пробуждения ★5 — цвет редкости, но ярче, чем в ярлыке (обычное и редкое — золотом, ГИПЕР — радугой).
+const AWAKEN_GLOW = {
+  ЭПИК: "#c77dff",
+  МИФ: "#ff5a5a",
+  УЛЬТРА: "#ff4fd8",
+  ГИПЕР: ["#ff5a5a", "#ffd23f", "#5cc95c", "#45d1e6", "#c77dff"],
+};
+const rgba = (hex, a) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+};
+/**
+ * Свечение оружия после общего контура (wpx — его пиксели): искры оружия Акта 2 и пробуждение — ★1–★2 блик бежит
+ * вокруг клинка, ★3 — ореол цвета оружия, ★4 — ярче и с искрами, ★5 — ореол цвета редкости пульсирует.
+ */
+function weaponGlow(x, CW, CH, wpx, eq, fr) {
+  const item = ITEM[eq.weapon];
+  if (!wpx.size || !item) return;
+  const star = eq.wpStar ?? awakenSource(eq.weapon) ?? 0,
+    sparks = WEAPON_SPARK[eq.weapon];
+  if (!star && !sparks) return;
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  const d = x.getImageData(0, 0, CW, CH).data,
+    empty = (i, j) => i >= 0 && j >= 0 && i < CW && j < CH && d[(j * CW + i) * 4 + 3] === 0;
+  const near = (i, j, r) => {
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++)
+        if (Math.abs(dx) + Math.abs(dy) <= r && wpx.has(((j + dy) << 8) | (i + dx))) return true;
+    return false;
+  };
+  // кольца вокруг оружия за контуром: ring — через пиксель, far — ещё дальше; по углу, чтобы искры бежали по кругу
+  let sx = 0,
+    sy = 0;
+  wpx.forEach((k) => ((sx += k & 255), (sy += k >> 8)));
+  const mx = sx / wpx.size,
+    my = sy / wpx.size,
+    ring = [],
+    far = [];
+  for (let j = 0; j < CH; j++)
+    for (let i = 0; i < CW; i++) {
+      if (!empty(i, j) || near(i, j, 1)) continue;
+      if (near(i, j, 2)) ring.push([i, j]);
+      else if (near(i, j, 3)) far.push([i, j]);
+    }
+  const byAngle = (a, b) => Math.atan2(a[1] - my, a[0] - mx) - Math.atan2(b[1] - my, b[0] - mx);
+  ring.sort(byAngle);
+  far.sort(byAngle);
+  const put = (p, c) => {
+    x.fillStyle = c;
+    x.fillRect(p[0], p[1], 1, 1);
+  };
+  // ореол цветом оружия; бледное (белое, светло-жёлтое) на бумаге не видно — тогда золотом
+  const n = parseInt((item.col || "#ffd23f").slice(1), 16),
+    light = 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255) > 200,
+    col = light ? "#ffc23a" : item.col || "#ffd23f";
+  if (star >= 3) {
+    const glow = AWAKEN_GLOW[rarityOf(item)[0]] || "#ffd23f";
+    ring.forEach((p, k) => {
+      if (star >= 5) {
+        // пульс: волна света бежит по ореолу, ГИПЕР переливается радугой
+        const c = Array.isArray(glow) ? glow[Math.floor(k / 3 + fr) % glow.length] : glow;
+        put(p, (k + fr * 2) % 12 < 2 ? "#ffffff" : rgba(c, fr % 4 < 2 ? 0.95 : 0.7));
+      } else put(p, rgba(col, star >= 4 ? 0.75 : 0.5));
+    });
+  }
+  // искры: Акта 2 — всегда по три, пробуждение — блик (★1–2), искры подальше (★4+)
+  const run = (list, n, cols, speed) => {
+    if (!list.length) return;
+    for (let k = 0; k < n; k++)
+      put(list[(fr * speed + Math.floor((k * list.length) / n)) % list.length], cols[(k + fr) % cols.length]);
+  };
+  if (sparks) run(ring, 3, sparks, 2);
+  if (star && star < 3) run(ring, star, ["#ffd23f", "#ffffff"], 3);
+  if (star >= 4) run(far, star >= 5 ? 5 : 3, star >= 5 ? ["#ffffff", "#fff3a0"] : ["#ffffff", col], 1);
 }
 /** Тёмный контур 1px вокруг всего, что нарисовано на холсте. */
 function outlineAll(x, CW, CH) {

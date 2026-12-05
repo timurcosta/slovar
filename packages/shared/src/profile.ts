@@ -178,6 +178,8 @@ export interface Profile {
   rv: number;
   /** Версия формулы опыта. */
   xpv: number;
+  /** Пробуждение оружия: id оружия → верных ответов с ним в руке (звёзды ★1–★5 — AWAKEN_AT в progress/awaken.js). */
+  wpXp?: Record<string, number>;
 }
 
 /**
