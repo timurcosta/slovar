@@ -98,8 +98,32 @@ describe("код домашки", () => {
     vi.resetModules();
     const sync = await import("../src/net/sync.ts");
     const hw = await import("../src/progress/homework.ts");
-    return { sync, hw };
+    return { sync, hw, state };
   }
+
+  it("игра висела открытой, репетитор закрыл бои: при возврате в игру замок приходит, но не чаще раза в 5 минут", async () => {
+    let t = Date.parse("2026-12-05T10:00:00Z");
+    vi.spyOn(Date, "now").mockImplementation(() => t);
+    const { sync, hw, state } = await loadHw(false);
+    await sync.pull();
+    expect(hw.hwLocked()).toBe(false);
+    state.locked = true; // Ралина включила код, пока игра открыта
+    const back = async () => {
+      Object.defineProperty(document, "hidden", { value: false, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    const calls = () => (fetch as ReturnType<typeof vi.fn>).mock.calls.length;
+    t += 2 * 60_000;
+    const n = calls();
+    await back();
+    expect(calls()).toBe(n); // через 2 минуты сервер не спрашиваем
+    expect(hw.hwLocked()).toBe(false);
+    t += 4 * 60_000;
+    await back();
+    expect(hw.hwLocked()).toBe(true);
+    vi.restoreAllMocks();
+  });
 
   it("закрыто с сервера: неверный код — «не тот», верный — бои открыты", async () => {
     const { sync, hw } = await loadHw(true);

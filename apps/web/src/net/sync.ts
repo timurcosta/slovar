@@ -226,11 +226,18 @@ export async function logout(): Promise<boolean> {
 
 onSave(schedule);
 setInterval(() => push(), 60_000);
+// вернулся в игру (вкладка висела открытой днями): забрать код домашки и задания учителя, не чаще раза в 5 минут —
+// иначе новый код домашки или задание дойдут только после перезапуска игры
+const REFRESH_GAP = 5 * 60_000;
+let lastPull = Date.now();
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     clearTimeout(timer);
     timer = undefined;
     push(true);
+  } else if (Date.now() - lastPull >= REFRESH_GAP) {
+    lastPull = Date.now();
+    pull();
   }
 });
 // сеть вернулась: забрать настройки и задания учителя и отправить то, что накопилось без неё
