@@ -948,3 +948,16 @@
 .hw-state .bad {
   color: var(--pen);
 }
+
+/* темы (topics/index.ts): подпись к слову в списках и выделение в примере «Как спросит игра» */
+.wtopic {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft, #5d6f93);
+  white-space: nowrap;
+}
+.mode b.chk {
+  display: inline;
+  color: var(--pen, #d62839);
+}

@@ -28,6 +28,7 @@ import { paintIcons } from "../icons.js";
 import { maybeNote, renderTaskCards } from "./task.js";
 import { hwLeftHTML, renderHomework } from "./homework.js";
 import { growHTML, maybeHatch, paintEggs } from "./eggs.js";
+import { renderTopicTrain } from "./topics.js";
 import { setsWorn } from "../../content/sets.js";
 import { hwLocked } from "../../progress/homework.ts";
 
@@ -184,11 +185,14 @@ export function renderHome() {
   $("today-home").innerHTML = todayHTML() + hwLeftHTML();
   // лимит дня или код домашки: бои закрыты, кнопки боёв бледнее
   const lim = !!limitReason() || hwLocked();
-  ["btn-campaign", "btn-tower", "btn-train-err", "btn-train-new"].forEach((id) => $(id).classList.toggle("dim", lim));
+  ["btn-campaign", "btn-tower", "btn-train-err", "btn-train-new", "btn-train-topic"].forEach((id) =>
+    $(id).classList.toggle("dim", lim),
+  );
   $("train-err-sub").textContent = errWords().length ? `слов с ошибками: ${errWords().length}` : "ошибок пока нет";
   $("train-new-sub").textContent = newWords().length
     ? `ещё не встречались: ${newWords().length}`
     : "все слова уже встречались";
+  renderTopicTrain(); // тренировка по правилам: безударные, парные, -тся/-ться (ui/screens/topics.js)
   const f = frontier();
   const mul = diffMul();
   const allBeaten = BOSSES.every((b) => P.beaten.includes(b.idx)),

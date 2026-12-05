@@ -53,6 +53,8 @@ const TUTOR_TTL = 30 * 24 * 3600 * 1000;
 const WORD_MODES = ["auto", "a", "ab", "b", "custom"];
 const LIM_KEYS = ["min", "fresh", "correct", "battles", "mistakes"];
 const ANSWER_MODES = ["pick", "type", "grow"];
+/** Темы боёв (TutorSettings.topics, topics/index.ts в игре). Незнакомые id отбрасываются. */
+const TOPIC_IDS = ["dict", "vowel", "pair", "tsya"];
 
 const bad = (c: Context, error: string, status: 400 | 401 | 403 | 404 | 409 | 429 = 400) => c.json({ error }, status);
 
@@ -171,6 +173,11 @@ function cleanSettings(v: unknown): TutorSettings | null {
   if (s.answer !== undefined && s.answer !== null && s.answer !== "") {
     if (!ANSWER_MODES.includes(String(s.answer))) return null;
     out.answer = String(s.answer) as TutorSettings["answer"];
+  }
+  if (s.topics !== undefined && s.topics !== null) {
+    if (!Array.isArray(s.topics)) return null;
+    const topics = TOPIC_IDS.filter((id) => (s.topics as unknown[]).includes(id));
+    if (topics.length) out.topics = topics;
   }
   if (s.lim && typeof s.lim === "object") {
     out.lim = {};

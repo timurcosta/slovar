@@ -15,6 +15,9 @@ import { hashPassword, signToken } from "../apps/api/src/auth.ts";
 import { MemoryStore } from "../apps/api/src/store/memory.ts";
 import { BOSSES, bossIdx } from "../apps/web/src/content/bosses.js";
 import { WORLDS } from "../apps/web/src/content/worlds/index.js";
+import { W12, W34 } from "../apps/web/src/topics/words/lists.js";
+import { parseList } from "../apps/web/src/topics/words/parse.ts";
+import { TOPIC_WORDS, questionOf, softQuestion, topicEntry, topicOfWord } from "../apps/web/src/topics/index.ts";
 
 const page_ = path.resolve(process.argv[2] || "apps/web/dist/index.html");
 const outDir = path.resolve(process.argv[3] || "shots");
@@ -1714,6 +1717,215 @@ async function act2W45Glance(p, shot) {
   await shot("08-colossus");
 }
 
+// ---------- темы (безударные, парные, -тся/-ться): ответ по слову на экране ----------
+const KNOWN = new Set([...parseList(W12), ...parseList(W34), ...TOPIC_WORDS].map((e) => e.word.toLowerCase()));
+const ABC = [..."абвгдеёжзийклмнопрстуфхцчшщъыьэюя"];
+/**
+ * Вопрос на экране: слово с пропуском, варианты, строка над словом. Ответ — тот вариант, с которым
+ * получается известное слово (у -тся/-ться — по вопросу в контексте). topic — тема слова или "dict".
+ */
+async function readQ(p) {
+  const q = await p.evaluate(() => {
+    const w = document.getElementById("word").cloneNode(true);
+    w.querySelectorAll(".trick").forEach((t) => t.remove());
+    const gap = w.querySelector(".gap");
+    const mark = "\u0001";
+    const hint = gap && gap.classList.contains("hint") ? gap.textContent.split("/") : null;
+    if (gap) gap.textContent = mark;
+    const [pre, post] = w.textContent.split(mark);
+    const opts = document.getElementById("opts").hidden
+      ? null
+      : [...document.querySelectorAll("#opts .opt:not([hidden]) span")].map((s) => s.textContent);
+    const qa = document.getElementById("qask");
+    return {
+      pre,
+      post: post ?? "",
+      hint,
+      opts,
+      ctx: qa.hidden ? "" : qa.querySelector(".qa-ctx")?.textContent || "",
+      chk: qa.hidden ? "" : qa.querySelector(".qa-chk")?.textContent || "",
+    };
+  });
+  const cands = (q.opts || q.hint || ABC).filter((c) => KNOWN.has((q.pre + c + q.post).toLowerCase()));
+  const soft = q.ctx ? softQuestion(questionOf(q.ctx)) : null;
+  const c = soft === null ? cands[0] : cands.find((x) => x.endsWith("ться") === soft);
+  const word = q.pre + c + q.post;
+  return { ...q, letter: c, word, topic: topicOfWord(word.toLowerCase())?.id || "dict" };
+}
+/** Ответить на вопрос темы верно или с ошибкой (выбором или вписав слово). */
+async function topicAnswer(p, q, right = true) {
+  if (q.opts) {
+    const i = q.opts.findIndex((o) => (o === q.letter) === right);
+    await p.click(`#opt${i}`);
+    return;
+  }
+  // ошибка — ловушка слова темы (во(з/с) → «вос»), у словарного — соседняя гласная
+  const e = topicEntry(q.word.toLowerCase()),
+    trap = e ? e.segs[e.slots[0]].w : q.letter === "о" ? "а" : "о";
+  const wrong = q.hint ? q.hint.find((h) => h !== q.letter) : trap;
+  await p.fill("#type-in", right ? q.word : q.pre + wrong + q.post);
+  await p.click("#type-go");
+}
+/** Дождаться вопроса; false — бой кончился (окно победы или конца). */
+async function topicWait(p) {
+  for (let t = 0; t < 80; t++) {
+    if (await has(p, "#opt0:not([disabled]):visible, #type-go:not([disabled]):visible")) return true;
+    if (await has(p, "#boss-over:not([hidden]) .victory, #s-end:not([hidden])")) return false;
+    await tick(p, 100);
+  }
+  return false;
+}
+const TOPICS_KID = {
+  name: "Тест",
+  code: "TOP234",
+  profile: { name: "Тест", storySeen: 1, xp: 300, coins: 50, rv: 2, xpv: 2, unlocked: 0, beaten: [] },
+};
+/** Бой: отвечать, пока не встретятся все три темы; первая встреча — скриншот, на тему wrongOn — ошибка. */
+/** Слова, на которые ученик уже отвечал в сценарии: у них проверочного до ответа может не быть. */
+const topicsAnswered = new Set();
+async function topicsBattle(p, shot, expect, mode, wrongOn) {
+  const seen = new Set();
+  let wrongDone = false;
+  for (let n = 0; n < 60 && seen.size < 3; n++) {
+    if (!(await topicWait(p))) break;
+    await tick(p, 300);
+    const q = await readQ(p);
+    expect(q.letter, `${mode}: не понял вопрос «${q.pre}?${q.post}»`);
+    if (q.topic === "tsya") expect(q.ctx.includes("?"), `${mode}: у -тся/-ться не видно вопроса: ${q.word}`);
+    if (q.topic !== "dict" && !seen.has(q.topic)) {
+      seen.add(q.topic);
+      await shot(`${mode}-${q.topic}`);
+      if (q.topic !== "tsya" && !topicsAnswered.has(q.word))
+        expect(q.chk.startsWith("Проверь"), `${mode}: у нового слова нет проверочного: ${q.word}`);
+    }
+    const wrong = !wrongDone && q.topic === wrongOn;
+    topicsAnswered.add(q.word);
+    await topicAnswer(p, q, !wrong);
+    if (wrong) {
+      wrongDone = true;
+      await tick(p, 900);
+      await shot(`${mode}-${q.topic}-wrong`);
+      expect(
+        (await p.textContent("#feedback")).includes("Проверь:"),
+        `${mode}: после ошибки нет проверочного (${q.word})`,
+      );
+    }
+    await tick(p, 400);
+  }
+  expect(seen.size === 3, `${mode}: в бою встретились не все темы: ${[...seen].join(", ")}`);
+  expect(wrongDone, `${mode}: не дошло до ошибки на теме ${wrongOn}`);
+}
+async function topicsRun(p, shot, opts) {
+  // кабинет открыт на том же адресе: его ключи в localStorage убираем, чтобы дамп был только игры
+  const t = await opts.ctx.newPage();
+  try {
+    await topicsSteps(p, t, shot, opts);
+  } finally {
+    await p.evaluate(() =>
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith("tutor_"))
+        .forEach((k) => localStorage.removeItem(k)),
+    );
+    await t.close();
+  }
+}
+async function topicsSteps(p, t, shot, { expect, store }) {
+  // кабинет: в настройках ученика раздел «Темы» — включить все три
+  const tshot = (name, opts = {}) => t.screenshot({ ...opts, path: path.join(outDir, `topics-tutor-${name}.png`) });
+  await t.setViewportSize({ width: 1024, height: 900 });
+  await t.goto(new URL("tutor.html", p.url()).href);
+  await loadFonts(t);
+  await t.fill("#pass", "secret");
+  await t.click("#login button[type=submit]");
+  await t.waitForSelector(".scard");
+  await t.goto(new URL("tutor.html#/s/kid-TOP234/settings", p.url()).href);
+  await t.waitForSelector('.sect[data-sect="topics"]');
+  await openSect(t, "topics");
+  for (const id of ["vowel", "pair", "tsya"]) await t.click(`label.mode:has(input[name="topics"][value="${id}"])`);
+  await t.locator('.sect[data-sect="topics"]').scrollIntoViewIfNeeded();
+  await tshot("01-settings");
+  await t.click("#savebar button[type=submit]");
+  await t.waitForSelector("#set-msg.okm");
+  const rec = await store.getStudent("kid-TOP234");
+  expect(
+    JSON.stringify(rec.settings.topics) === '["dict","vowel","pair","tsya"]',
+    `темы не сохранились: ${JSON.stringify(rec.settings)}`,
+  );
+
+  // ученик: запуск — настройки приходят, на главной «Правила» в тренировке
+  await p.reload();
+  await loadFonts(p);
+  await enter(p);
+  await tick(p, 1100);
+  expect(
+    (await p.evaluate(() => JSON.parse(localStorage.getItem("sb_settings")).topics || [])).join() ===
+      "dict,vowel,pair,tsya",
+    "темы от репетитора не дошли до игры",
+  );
+  await p.locator("#btn-train-topic").scrollIntoViewIfNeeded();
+  await shot("01-home");
+  await p.click("#btn-train-topic");
+  await tick(p, 300);
+  await shot("02-rules");
+  await p.click('.topic-pick[data-topic="vowel"]');
+  await tick(p, 600);
+  await shot("03-train-intro");
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  // тренировка по безударным: проверочное над словом, ошибка — проверочное под ответом
+  await topicWait(p);
+  let q = await readQ(p);
+  expect(q.topic === "vowel", `в тренировке по безударным слово другой темы: ${q.word}`);
+  topicsAnswered.add(q.word);
+  await shot("04-train-q");
+  await topicAnswer(p, q, false);
+  await tick(p, 900);
+  await shot("05-train-wrong");
+  for (let n = 0; n < 4 && (await topicWait(p)); n++) {
+    q = await readQ(p);
+    topicsAnswered.add(q.word);
+    await topicAnswer(p, q, true);
+    await tick(p, 300);
+  }
+  await p.click("#btn-quit");
+  await tick(p, 600);
+
+  // кампания: слова тем вперемешку со словарными — выбором буквы, потом «Пишу сам»
+  await p.click("#btn-campaign");
+  await tick(p, 600);
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  await topicsBattle(p, shot, expect, "pick", "tsya");
+  await setPlay(p, "type");
+  await p.click("#btn-campaign");
+  await tick(p, 600);
+  await p.click("#btn-fight");
+  await tick(p, 800);
+  await topicsBattle(p, shot, expect, "type", "pair");
+  await p.click("#btn-quit");
+  await tick(p, 31000); // прогресс уходит на сервер не чаще раза в 30 с
+  for (let i = 0; i < 50; i++) {
+    const r = await store.getStudent("kid-TOP234");
+    if (Object.keys(r.stats || {}).some((w) => topicOfWord(w))) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+
+  // кабинет: трудные слова с подписью темы, «Слова на занятие» с проверочными
+  await t.goto(new URL("tutor.html#/s/kid-TOP234", p.url()).href);
+  await t.reload();
+  await t.waitForSelector("#lesson-open");
+  const hard = await t.textContent('.wlist[data-list="hard"]');
+  expect(/безударная гласная/.test(hard), "в «Трудных» нет слова с подписью темы");
+  await t.locator("#words").scrollIntoViewIfNeeded();
+  await tshot("02-hard");
+  await t.click("#lesson-open");
+  await t.waitForSelector("#lesson-text", { state: "attached" });
+  const lesson = await t.inputValue("#lesson-text");
+  expect(/что делать\?|во́|\?\)/.test(lesson) || /—/.test(lesson), `в «Словах на занятие» нет проверки: ${lesson}`);
+  await t.locator("#lesson").scrollIntoViewIfNeeded();
+  await tshot("03-lesson");
+}
+
 const SCENARIOS = [
   {
     // учитель завёл ученика «Тест» с кодом ABC234, ученик открывает игру впервые
@@ -2421,6 +2633,8 @@ const SCENARIOS = [
   { name: "tablet", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 820, height: 1180 }, run: bigScreens },
   { name: "laptop", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 1024, height: 768 }, run: bigScreens },
   { name: "desktop", kid: { name: "Тест", profile: VETERAN }, viewport: { width: 1440, height: 900 }, run: bigScreens },
+  // темы: репетитор включает в кабинете, в бою вопросы всех тем выбором и вводом, тренировка по правилу, трудные с темой
+  { name: "topics", kid: TOPICS_KID, run: topicsRun },
 ];
 
 const tick = (p, ms = 400) => p.clock.runFor(ms);

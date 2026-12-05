@@ -5,6 +5,8 @@ import { PALS, SPR } from "../content/sprites.js";
 import { drawBoss, drawSprite } from "../render/sprite.js";
 import { shownDmg, typeFor } from "../content/rules.ts";
 import { poolFor } from "../topics/words/pools.js";
+import { afterHTML, goodHTML } from "../topics/index.ts";
+import { showAsk } from "./ask.js";
 import { buildQueue, requeueMiss } from "../topics/words/schedule.ts";
 import { stat, stats } from "../state/stats.ts";
 import { P, save } from "../state/profile.ts";
@@ -585,6 +587,7 @@ export function nextQ() {
   }
   $("feedback").textContent = "";
   $("feedback").className = "feedback";
+  showAsk(e); // темы: контекст-вопрос (-тся/-ться) и проверочное слово до ответа (topics/index.ts)
   // вызовы могут подменить подлянки на это слово (Дуэт: подлянки той головы, что спрашивает)
   const asked = chal(G, "ask");
   // робопёс-сторож отогнал подлянки: в этом слове способности босса не срабатывают
@@ -1239,9 +1242,7 @@ function forgive(e) {
   $("type-in").value = ""; // своё слово с ошибкой не оставляем на виду
   const fb = $("feedback");
   fb.className = "feedback";
-  fb.innerHTML =
-    `<b>Подумай ещё!</b> Сердце цело, выбери букву` +
-    (e.hint ? `<span class="fb-hint">Подсказка: ${esc(e.hint)}</span>` : "");
+  fb.innerHTML = `<b>Подумай ещё!</b> Сердце цело, выбери букву` + afterHTML(e);
   say(pick(["Подумай ещё!", "Не спеши, загадка хитрая!", "Попробуй ещё раз!"]));
   tone(500, 0.18, "triangle", 0.04, 700);
   renderHUD();
@@ -1256,7 +1257,7 @@ function forgive(e) {
       G.locked = false;
       startRage();
     },
-    e.hint ? 2200 : 1200,
+    afterHTML(e) ? 2200 : 1200,
   );
 }
 function resolve(ok, timeout) {
@@ -1437,6 +1438,7 @@ function resolve(ok, timeout) {
         }, petHit + 260);
       }
     }
+    fb.insertAdjacentHTML("beforeend", goodHTML(e)); // слово темы: «Проверка: во́ды»
     const mult = (G.type ? 2 : 1) * diffMul();
     addCoins((crit ? 6 : 3) * mult);
     addXP((crit ? 15 : 10) * mult);
@@ -1488,8 +1490,9 @@ function resolve(ok, timeout) {
       outcome = "dodge";
       fb.innerHTML = "Увернулся! Правильно: " + shown;
     } else fb.innerHTML = (timeout ? "Время вышло! " : "") + "Правильно: " + shown;
-    // подсказка репетитора к слову (м(о)локо | корова мычит: мо-о) — только после ошибки, никогда до ответа
-    if (e.hint) fb.insertAdjacentHTML("beforeend", `<span class="fb-hint">Подсказка: ${esc(e.hint)}</span>`);
+    // подсказка репетитора к слову (м(о)локо | корова мычит: мо-о) — только после ошибки, никогда до ответа;
+    // у слов тем — проверочное слово («Проверь: во́ды»)
+    fb.insertAdjacentHTML("beforeend", afterHTML(e));
     const extra = chal(G, "punish", e) || 0; // вызов добавляет удар (босс перетянул Канат)
     const dmg = outcome === "hit" ? (G.boss.ab.includes("double") ? 2 : 1) + extra : 0;
     const hitAt = bossAttack(outcome);
@@ -1554,7 +1557,7 @@ function resolve(ok, timeout) {
     renderHUD();
     save();
     // с подсказкой пауза дольше: ребёнку нужно успеть её прочитать
-    later(() => continueOrLose(guardianGone() ? guardianLeaves : nextQ), e.hint ? 3400 : 1900);
+    later(() => continueOrLose(guardianGone() ? guardianLeaves : nextQ), afterHTML(e) ? 3400 : 1900);
   }
   save();
 }

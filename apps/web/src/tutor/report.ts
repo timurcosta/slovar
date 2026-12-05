@@ -4,6 +4,7 @@ import type { BattleLog, DayLog, Task, TaskProgress, TutorSettings, WordStat, Wo
 import { LEARN_N, isLearned } from "../content/rules.ts";
 import { W12, W34 } from "../topics/words/lists.js";
 import { parseEntry, parseList, splitEntries, type WordEntry } from "../topics/words/parse.ts";
+import { DICT_TOPIC, checkText, extraTopics, topicEntry, topicOfWord } from "../topics/index.ts";
 import { summary } from "../progress/history.ts";
 import { monsters, taskState } from "../progress/taskrules.ts";
 import { addDays } from "../lib/date.js";
@@ -52,7 +53,10 @@ export function rawOf(word: string, custom = ""): string | null {
   return entryOf(word, custom)?.raw ?? null;
 }
 export const entryOf = (word: string, custom = ""): WordEntry | null =>
-  customEntries(custom).find((e) => e.word === word) ?? DICT.find((e) => e.word === word) ?? null;
+  customEntries(custom).find((e) => e.word === word) ?? DICT.find((e) => e.word === word) ?? topicEntry(word) ?? null;
+
+/** Подпись темы к слову («безударная», «парная», «-тся/-ться»); у словарных и своих слов — пусто. */
+export const topicLabel = (word: string) => topicOfWord(word)?.short ?? "";
 
 /**
  * Когда слово «забылось»: было выучено (LEARN_N верных подряд), а потом дало ошибку. Слово → время
@@ -115,6 +119,17 @@ export function forgetting(s: { stats?: WordStats | null; profile?: { hist?: Bat
  * весь словарь: в кампании ученик дойдёт до всех слов, а свой выбор ученика кабинет не видит.
  */
 export function wordSet(set: TutorSettings | undefined): { name: string; list: WordEntry[] } {
+  const dict = dictSet(set),
+    extra = extraTopics(set?.topics);
+  if (!extra.length) return dict;
+  const withDict = set!.topics!.includes(DICT_TOPIC);
+  return {
+    name: [...(withDict ? [dict.name] : []), ...extra.map((t) => t.name.toLowerCase())].join(" + "),
+    list: uniq([...(withDict ? dict.list : []), ...extra.flatMap((t) => t.list)]),
+  };
+}
+/** Словарная часть набора (как было до тем). */
+function dictSet(set: TutorSettings | undefined): { name: string; list: WordEntry[] } {
   const w = set?.words || "";
   if (w === "custom") {
     const c = customEntries(set?.customWords);
@@ -186,7 +201,7 @@ export function lessonWords(
 
 /** Слово с пропусками на месте трудных букв: м(о)локо → «м_локо», в(о/а)р(о/а)бей → «в_р_бей». */
 export const gapped = (e: WordEntry) =>
-  e.segs.map((sg, i) => ("t" in sg ? sg.t : e.slots.includes(i) ? "_" : sg.c)).join("");
+  (e.ask ? e.ask + " " : "") + e.segs.map((sg, i) => ("t" in sg ? sg.t : e.slots.includes(i) ? "_" : sg.c)).join("");
 
 /** Текст для копирования: слова с пропусками и отдельно ответы (с подсказками репетитора). */
 export function lessonText(name: string, ws: LessonWord[]): string {
@@ -195,7 +210,7 @@ export function lessonText(name: string, ws: LessonWord[]): string {
     ...ws.map((x, i) => `${i + 1}. ${gapped(x.entry)}`),
     "",
     "Ответы",
-    ...ws.map((x, i) => `${i + 1}. ${x.word}${x.entry.hint ? ` — ${x.entry.hint}` : ""}`),
+    ...ws.map((x, i) => `${i + 1}. ${x.word}${checkText(x.entry) ? ` — ${checkText(x.entry)}` : ""}`),
   ].join("\n");
 }
 
@@ -361,7 +376,7 @@ export function parentReport(
     const learned = learnedSince(s.profile.hist, since);
     if (w.l) lines.push(`Выучено слов: ${w.l}${learned.length ? ` (${listed(learned, 8)})` : ""}.`);
   }
-  const work = lessonWords(s, now, 6).map((x) => x.word);
+  const work = lessonWords(s, now, 6).map((x) => x.word + (topicLabel(x.word) ? ` (${topicLabel(x.word)})` : ""));
   if (work.length) lines.push(`Над чем работаем: ${work.join(", ")}.`);
   for (const t of s.tasks || []) {
     const p = s.profile.tasks?.[t.id],
